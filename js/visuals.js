@@ -1,6 +1,9 @@
 // The visual lesson types: message sequences, architecture diagrams, bars, decision trees and spot-the-bug.
 import { el, icon, inline, calm } from './dom.js';
-import { sims } from './sims.js';
+import { sims as shared } from './sims.js';
+import { sims as mobile } from './sims-mobile.js';
+
+export const sims = { ...shared, ...mobile };
 
 export function render(visual) {
   const box = el('section', { class: 'visual ' + visual.type });

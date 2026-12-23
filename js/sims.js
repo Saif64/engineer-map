@@ -38,6 +38,8 @@ const dots = (n, cls) => { const d = el('div', { class: 'dots', 'aria-hidden': '
 const every = (box, ms, fn) => { let seen = false; const t = setInterval(() => { if (box.isConnected) { seen = true; fn(); } else if (seen) clearInterval(t); }, ms); };
 const log = max => { const l = el('ol', { class: 'log', 'aria-live': 'polite' }); l.add = (t, cls) => { l.prepend(el('li', { class: cls || '' }, t)); while (l.children.length > max) l.lastChild.remove(); }; return l; };
 
+export { title, btn, row, fmt, slider, toggle, stats, verdict, dots, every, log };
+
 export const sims = {
   race(box) {
     title(box, 'Rob the bank', 'The account holds 100. Two requests each want 80. Choose the order of their steps and get both paid.');
