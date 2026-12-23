@@ -11,14 +11,17 @@ export const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
-export const icon = name => `<svg class="i" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
+// The site's root folder. Pages in subfolders share the icons and lessons.
+export const ROOT = new URL('../', import.meta.url).href;
+
+export const icon = name => `<svg class="i" aria-hidden="true"><use href="${ROOT}icons.svg#${name}"/></svg>`;
 
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export const inline = s => esc(s)
   .replace(/`([^`]+)`/g, '<code>$1</code>')
   .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-  .replace(/\[\[(\w+)(?:\|([^\]]+))?\]\]/g, (_, id, text) => `<a href="#/t/${id}">${text || id}</a>`);
+  .replace(/\[\[([\w.-]+\/)?(\w+)(?:\|([^\]]+))?\]\]/g, (_, map, id, text) => `<a href="${map || ''}#/t/${id}">${text || id}</a>`); // [[../id|text]] links to the other map
 
 export const prose = s => s.split('\n')
   .map(l => l.startsWith('- ') ? `<li>${inline(l.slice(2))}</li>` : `<p>${inline(l)}</p>`).join('')

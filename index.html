@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-map="./curriculum.js">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="logo" href="#/">Engineer map</a>
+  <a class="logo" href="#/" data-short="E">Engineer map</a>
   <nav aria-label="Views">
     <a href="#/"><svg class="i" aria-hidden="true"><use href="icons.svg#map"/></svg>Map</a>
     <a href="#/path"><svg class="i" aria-hidden="true"><use href="icons.svg#route"/></svg>Path</a>
@@ -31,7 +31,7 @@
 <main id="main" tabindex="-1"><p class="loading">Loading the map…</p></main>
 <dialog id="carry-box" aria-labelledby="carry-title">
   <h2 id="carry-title">Take your progress with you</h2>
-  <p>Progress is saved in this browser only. Open this link on your other device to add it there.</p>
+  <p>Progress on both maps is saved in this browser only. Open this link on your other device to add it there.</p>
   <input id="carry-link" readonly aria-label="Link with your progress">
   <div class="tools"><button id="carry-copy" class="pill main">Copy link</button><button id="carry-reset" class="pill quiet">Clear my progress</button><button id="carry-close" class="pill quiet">Close</button></div>
 </dialog>

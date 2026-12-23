@@ -1,4 +1,11 @@
-// Branches in map order, and the six stages of the core path.
+// The first map: its texts, branches in map order, and the six stages of the core path.
+export const MAP = {
+  name: 'Engineer map', dir: 'content/', project: 'The wallet',
+  title: 'One small system, six rounds',
+  intro: 'You build one thing the whole way through: a tiny wallet that moves money between accounts. Every stage makes it harder to break, and you’re the one breaking it. Any language will do. Let AI type if you like, but you decide, you predict and you prove.',
+  other: { href: 'mobile-engineer/', name: 'Mobile engineer', line: 'The other half is the app in someone’s hand:' },
+};
+
 export const BRANCHES = [
   { id: 'foundations', name: 'Foundations', icon: 'cpu', hue: 45, side: 'left' },
   { id: 'networking', name: 'Networking', icon: 'network', hue: 215, side: 'left' },

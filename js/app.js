@@ -1,8 +1,9 @@
 import { parse } from './parse.js';
-import { BRANCHES, ORDER, STAGES } from './curriculum.js';
-import { el, icon, inline, prose } from './dom.js';
+import { ROOT, el, icon, inline, prose } from './dom.js';
 import { render } from './visuals.js';
 
+// Each page names its own map.
+const { MAP, BRANCHES, ORDER, STAGES } = await import(document.body.dataset.map);
 const $ = s => document.querySelector(s);
 const main = $('#main');
 const LEVELS = ['Not started', 'Learning', 'I can explain it'];
@@ -74,6 +75,8 @@ function mapPage() {
   else canvas.scrollTo(view.x, view.y);
 }
 
+const otherMap = () => el('a', { class: 'pill other', href: MAP.other.href, html: MAP.other.name + icon('arrow-right') });
+
 // Places branches and topics, then draws the curves. Wide screens get a two-sided map, phones a one-sided tree.
 function drawMap(world, wide) {
   const listed = b => topics.filter(t => t.branch === b.id && (!view.coreOnly || t.stage));
@@ -122,9 +125,11 @@ function drawMap(world, wide) {
       }
     }
     const done = core.filter(t => level(t.id) === 2).length;
-    add(el('a', { class: 'root', href: '#/path', html: `<b>Engineer map</b><small>${done} of ${core.length} core topics</small>` }), W / 2 - 88, rootY - 44, 176);
+    add(el('a', { class: 'root', href: '#/path', html: `<b>${MAP.name}</b><small>${done} of ${core.length} core topics</small>` }), W / 2 - 100, rootY - 44, 200);
+    add(otherMap(), W / 2 - 100, rootY + 54, 200);
   } else {
-    let y = 12;
+    let y = 68;
+    add(otherMap(), 0, 12, W);
     for (const b of BRANCHES) {
       const list = listed(b), top = y + 27;
       add(branchNode(b, list), 0, y, W);
@@ -182,15 +187,16 @@ function pathPage() {
   main.className = 'path';
   main.replaceChildren(
     el('div', { class: 'intro' },
-      el('h1', { tabindex: '-1' }, 'One small system, six rounds'),
-      el('p', {}, 'You build one thing the whole way through: a tiny wallet that moves money between accounts. Every stage makes it harder to break, and you’re the one breaking it. Any language will do. Let AI type if you like, but you decide, you predict and you prove.'),
+      el('h1', { tabindex: '-1' }, MAP.title),
+      el('p', {}, MAP.intro),
+      el('p', {}, MAP.other.line + ' ', el('a', { href: MAP.other.href + '#/path' }, MAP.other.name), '.'),
       el('ol', { class: 'how' }, [['eye', 'Look', 'Play the visual first. Guess each step before you press next.'], ['book-open', 'Read', 'The lesson takes a few minutes. Follow a source when you want more.'], ['hammer', 'Build or break', 'Do the task. This is where it sticks.'], ['circle-help', 'Explain', 'Answer without looking. If you can’t explain it, it isn’t yours yet.']]
         .map(([i, a, c]) => el('li', { html: `${icon(i)}<b>${a}</b><span>${c}</span>` })))),
     ...STAGES.map((s, i) => {
       const list = core.filter(t => t.stage === i + 1), done = list.filter(t => level(t.id) === 2).length;
       return el('section', { class: 'stagecard' },
         el('div', {}, el('small', {}, `Stage ${i + 1}, ${done} of ${list.length} done`), el('h2', {}, s.name), el('p', {}, s.goal), el('div', { class: 'meter', 'aria-hidden': 'true' }, el('b', { style: `width:${done / list.length * 100}%` })), el('div', { class: 'chips' }, list.map(chip))),
-        el('div', { class: 'project' }, el('h3', {}, 'The wallet, round ' + (i + 1)), el('dl', {}, [['Build', s.build], ['Break', s.break], ['Prove', s.prove]].map(([k, v]) => [el('dt', {}, k), el('dd', { html: inline(v) })]).flat())));
+        el('div', { class: 'project' }, el('h3', {}, `${MAP.project}, round ${i + 1}`), el('dl', {}, [['Build', s.build], ['Break', s.break], ['Prove', s.prove]].map(([k, v]) => [el('dt', {}, k), el('dd', { html: inline(v) })]).flat())));
     }),
     el('section', { class: 'stagecard deeper' }, el('div', {}, el('h2', {}, 'Go deeper'), el('p', {}, 'Not needed for the first round. Come back when a project makes you curious.'), el('div', { class: 'chips' }, deeper.map(chip)))));
 }
@@ -223,15 +229,15 @@ $('#carry-copy').addEventListener('click', async () => {
   $('#carry-link').select();
   try { await navigator.clipboard.writeText($('#carry-link').value); toast('Link copied.'); } catch { toast('Copy the selected link by hand.'); }
 });
-$('#carry-reset').addEventListener('click', () => { if (confirm('Clear all progress in this browser? This can’t be undone.')) { progress = {}; store.write(progress); dialog.close(); route(); toast('Progress cleared.'); } });
+$('#carry-reset').addEventListener('click', () => { if (confirm('Clear all progress on both maps in this browser? This can’t be undone.')) { progress = {}; store.write(progress); dialog.close(); route(); toast('Progress cleared.'); } });
 $('#carry-close').addEventListener('click', () => dialog.close());
 
-// Only known topic ids and valid levels are accepted. The higher level wins, so an old link can't undo progress.
+// The link carries both maps, so ids are checked by shape. The higher level wins, so an old link can't undo progress.
 function importProgress(text) {
   let n = 0;
   for (const part of text.split('.')) {
     const [id, value] = part.split('-');
-    if (Object.hasOwn(byId, id) && (value === '1' || value === '2') && +value > level(id)) { progress[id] = +value; n++; }
+    if (/^[a-z0-9]{2,12}$/.test(id) && (value === '1' || value === '2') && +value > level(id)) { progress[id] = +value; n++; }
   }
   store.write(progress);
   toast(n ? `Added progress for ${n} topic${n > 1 ? 's' : ''}.` : 'This device already has all of that progress.');
@@ -244,7 +250,7 @@ function route() {
   const topic = page === 't' && Object.hasOwn(byId, arg) ? byId[arg] : null;
   if (page === 't' && !topic) { toast('That topic doesn’t exist.'); return location.replace('#/'); }
   if (topic) lessonPage(topic); else if (page === 'path') pathPage(); else mapPage();
-  document.title = topic ? `${topic.title} · Engineer map` : 'Engineer map';
+  document.title = topic ? `${topic.title} · ${MAP.name}` : MAP.name;
   document.querySelectorAll('.top nav a').forEach(a => { if (a.getAttribute('href') === (page === 'path' ? '#/path' : topic ? '' : '#/')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 addEventListener('hashchange', () => { route(); box.value = ''; if (!main.classList.contains('map')) { scrollTo(0, 0); main.querySelector('h1').focus({ preventScroll: true }); } });
@@ -258,7 +264,7 @@ addEventListener('resize', () => {
 
 try {
   const files = await Promise.all(BRANCHES.map(async b => {
-    const r = await fetch(`content/${b.id}.md`);
+    const r = await fetch(`${ROOT}${MAP.dir}${b.id}.md`);
     if (!r.ok) throw new Error(`${b.id}: ${r.status}`);
     return parse(await r.text(), b.id);
   }));

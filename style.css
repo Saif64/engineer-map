@@ -68,6 +68,7 @@ main.map { position: relative; height: calc(100dvh - 60px); }
 .root { height: 88px; display: grid; place-content: center; text-align: center; background: var(--pink); color: #06222e; border-radius: 44px; text-decoration: none; }
 .root b { font: 600 22px/1.1 var(--head); }
 .root small { font-size: 13px; font-weight: 500; }
+.other { text-decoration: none; }
 .branch { height: 54px; display: flex; align-items: center; gap: 9px; padding: 0 12px; text-align: left; border: 0; border-radius: 14px; background: var(--line); color: light-dark(#fff, #06222e); font: 600 15px/1.15 var(--head); }
 .branch span { flex: 1; }
 .branch small { display: block; font: 500 13px/1.3 var(--body); }
@@ -297,7 +298,7 @@ dialog h2 { font-size: 24px; margin-bottom: 10px; }
 @media (max-width: 700px) {
   .top { gap: 6px; }
   .logo { font-size: 0; width: 34px; height: 34px; flex: none; border-radius: 9px; background: var(--pink); display: grid; place-items: center; }
-  .logo::before { content: 'E'; font-size: 20px; color: #06222e; }
+  .logo::before { content: attr(data-short); font-size: 20px; color: #06222e; }
   .top nav a { padding: 0 10px; }
   .search { width: 44px; }
   .search input { padding-right: 0; cursor: pointer; }
