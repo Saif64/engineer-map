@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobile engineer</title>
+<meta name="description" content="A visual map of mobile engineering: how phones run apps, smooth screens, offline data, mobile security, shipping, Flutter internals and mobile system design. Concepts first, with something to play with in every topic.">
+<meta name="theme-color" content="#dff1f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#06222e" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff2e7e'/><path d='M9 23V9m0 7h7c4 0 3-7 7-7M16 16c4 0 3 7 7 7' fill='none' stroke='%2306222e' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body data-map="./curriculum-mobile.js">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="logo" href="#/" data-short="M">Mobile engineer</a>
+  <nav aria-label="Views">
+    <a href="#/"><svg class="i" aria-hidden="true"><use href="../icons.svg#map"/></svg>Map</a>
+    <a href="#/path"><svg class="i" aria-hidden="true"><use href="../icons.svg#route"/></svg>Path</a>
+  </nav>
+  <div class="search" role="search">
+    <svg class="i" aria-hidden="true"><use href="../icons.svg#search"/></svg>
+    <input id="search" type="search" placeholder="Search topics" aria-label="Search topics" autocomplete="off" aria-controls="results">
+    <div id="results" hidden></div>
+  </div>
+  <button id="carry" class="round" aria-label="Take your progress to another device"><svg class="i" aria-hidden="true"><use href="../icons.svg#smartphone"/></svg></button>
+</header>
+<main id="main" tabindex="-1"><p class="loading">Loading the map…</p></main>
+<dialog id="carry-box" aria-labelledby="carry-title">
+  <h2 id="carry-title">Take your progress with you</h2>
+  <p>Progress on both maps is saved in this browser only. Open this link on your other device to add it there.</p>
+  <input id="carry-link" readonly aria-label="Link with your progress">
+  <div class="tools"><button id="carry-copy" class="pill main">Copy link</button><button id="carry-reset" class="pill quiet">Clear my progress</button><button id="carry-close" class="pill quiet">Close</button></div>
+</dialog>
+<p id="toast" role="status"></p>
+<noscript><p class="loading">This map needs JavaScript. You can also read the lessons as plain text in the <code>content/mobile</code> folder of the repository.</p></noscript>
+<script type="module" src="../js/app.js"></script>
+</body>
+</html>
