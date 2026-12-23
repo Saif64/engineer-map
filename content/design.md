@@ -110,7 +110,7 @@ A>W count the click, later :: Counting goes through a queue. Nobody should wait 
 == dsync | 0 | Design: offline-first sync
 what: Your home advantage. Most backend engineers have never had to think about a client that disappears for three days and comes back with changes.
 The phone writes to its local database first and keeps an **outbox** of changes. When it's online, it sends them with idempotency keys, then asks "what's new since **cursor** X?"
-The hard part is **conflicts**. Options: last write wins (loses data), ask the user, merge field by field, or use data types that always merge (**CRDTs**). Pick per type of data.
+The hard part is **conflicts**. Options: last write wins (loses data), ask the user, merge field by field, or use data types that always merge (**CRDTs**). Pick per type of data. The phone’s side, step by step: [[mobile-engineer/moff|work offline, send later]].
 know: You've built pieces of this: a local database, a sync worker, a retry. Now design both ends and own the promise between them.
 ai: It writes a two-way sync that works with one device. Then come two devices, a deleted item that returns from the dead, and an app version that's a year old.
 do: Design notes that sync between two phones. Write down the result of ten conflicts, including edit against delete. Then build the smallest version and test it with airplane mode.

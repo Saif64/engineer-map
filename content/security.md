@@ -229,7 +229,7 @@ function refund(user, orderId, amount):
 == mobile | 4 | Mobile app security
 what: Your way into hacking, because you know how apps are built. Assume the attacker **owns the phone**: they can unpack the app, read its files, change its code while it runs and watch its traffic.
 So nothing in the app is secret, and no check in the app is final. Pinning, obfuscation and root detection **slow people down**. They don't stop anyone.
-What does hold: rules on the server, tokens in hardware-backed storage, short lifetimes, and as little sensitive data on the device as possible.
+What does hold: rules on the server, tokens in hardware-backed storage, short lifetimes, and as little sensitive data on the device as possible. The mobile map has a whole branch on this, starting with [[mobile-engineer/mmodel|who attacks an app]].
 know: Kotlin and Java unpack into readable code with a tool like jadx. Flutter compiles to machine code, which is harder to read, but strings, URLs and traffic are still there to find.
 ai: It puts an API key into the app and "hides" it with Base64 or string splitting. It takes about a minute to find.
 do: Take an app **you built**. Unpack it with jadx, look for strings, and watch its traffic through a proxy. Then use Frida to change what one function returns. Write a one-page report against the OWASP MASVS.
