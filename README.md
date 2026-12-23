@@ -1,18 +1,21 @@
 # Engineer map
 
-A visual map of what an engineer needs beyond writing code: networking, backend, data, distributed systems, system design, security, operations, working with AI, and judgment.
+Two visual maps of what an engineer needs beyond writing code.
 
-**Open it: https://saif64.github.io/engineer-map/**
+| Map | About | Topics | Core path |
+|---|---|---|---|
+| **[Engineer map](https://saif64.github.io/engineer-map/)** | Networking, backend, data, distributed systems, system design, security, operations, AI and judgment | 89 | 53, around a small wallet service |
+| **[Mobile engineer](https://saif64.github.io/engineer-map/mobile-engineer/)** | How phones work, smooth screens, concurrency, architecture, offline, security, quality, releases, system design, AI, and what’s under Flutter | 101 | 57, around the wallet’s phone app |
 
-- **Map:** 89 topics in ten branches. Bold topics are the core path, dotted ones go deeper.
+- **Map:** bold topics are the core path, dotted ones go deeper.
 - **Lesson:** something to play with first, then a short explanation, what AI usually gets wrong, a task, a self-test and sources.
-- **Path:** the 53 core topics in six stages, around one small wallet service that you build, break, attack and run.
+- **Path:** the core topics in six stages, around one thing that you build, break, attack and run.
 
-No framework or language is taught. Progress stays in your browser. The phone button in the top bar makes a link that carries it to another device.
+Neither map is a framework course. The mobile map puts Android and iOS side by side, and has one branch on how Flutter works inside. Progress stays in your browser, for both maps together. The phone button in the top bar makes a link that carries it to another device.
 
 ## Change something
 
-Lessons are plain text in `content/`, one file per branch. The order of the core path is in `js/curriculum.js`. There's no build step: push to `main` and the site updates.
+Lessons are plain text in `content/` and `content/mobile/`, one file per branch. The order of the core paths is in `js/curriculum.js` and `js/curriculum-mobile.js`. There's no build step: push to `main` and the site updates.
 
 ```bash
 npm start
