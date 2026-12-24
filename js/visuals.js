@@ -1,4 +1,4 @@
-// The visual lesson types: message sequences, architecture diagrams, bars, decision trees and spot-the-bug.
+// The visual lesson types: films, message sequences, architecture diagrams, bars, decision trees and spot-the-bug.
 import { el, icon, inline, calm } from './dom.js';
 import { sims as shared } from './sims.js';
 import { sims as mobile } from './sims-mobile.js';
@@ -8,11 +8,11 @@ export const sims = { ...shared, ...mobile };
 export function render(visual) {
   const box = el('section', { class: 'visual ' + visual.type });
   if (visual.type === 'sim') sims[visual.name](box);
-  else ({ seq, arch, bars, decide, spot })[visual.type](box, visual);
+  else ({ film, seq, arch, bars, decide, spot })[visual.type](box, visual);
   return box;
 }
 
-// Back / play / next, shared by both diagram types. show(i) draws step i.
+// Back / play / next, shared by the films and both diagram types. show(i) draws step i.
 function player(box, steps, title, show) {
   let at = 0, timer;
   const count = el('span', { class: 'count' });
@@ -20,26 +20,48 @@ function player(box, steps, title, show) {
   const go = i => {
     at = Math.max(0, Math.min(steps.length - 1, i));
     show(at);
-    head.innerHTML = inline(title(steps[at]));
+    head.innerHTML = title ? inline(title(steps[at])) : '';
     text.innerHTML = inline(steps[at].caption);
     count.textContent = `${at + 1} of ${steps.length}`;
     back.disabled = at === 0;
     next.disabled = at === steps.length - 1;
   };
-  const stop = () => { clearInterval(timer); timer = null; play.innerHTML = icon('play') + 'Play'; };
+  const stop = () => { clearTimeout(timer); timer = null; caption.ariaLive = 'polite'; play.innerHTML = icon('play') + 'Play'; };
+  // Long captions stay longer.
+  const wait = () => { timer = setTimeout(() => { if (!box.isConnected || at === steps.length - 1) return stop(); go(at + 1); wait(); }, 1600 + steps[at].caption.split(' ').length * 260); };
   const start = () => {
     if (at === steps.length - 1) go(0);
     play.innerHTML = icon('pause') + 'Pause';
-    timer = setInterval(() => { if (!box.isConnected || at === steps.length - 1) return stop(); go(at + 1); }, 3800);
+    caption.ariaLive = 'off';
+    wait();
   };
   const back = el('button', { class: 'round', 'aria-label': 'Previous step', html: icon('chevron-left'), onclick: () => { stop(); go(at - 1); } });
   const next = el('button', { class: 'round main', 'aria-label': 'Next step', html: icon('chevron-right'), onclick: () => { stop(); go(at + 1); } });
   const play = el('button', { class: 'pill', onclick: () => timer ? stop() : start() });
-  box.prepend(el('div', { class: 'player' },
-    el('div', { class: 'caption', 'aria-live': 'polite' }, head, text),
+  const caption = el('div', { class: 'caption' }, head, text);
+  box.prepend(el('div', { class: 'player' }, caption,
     el('div', { class: 'controls' }, back, play, count, next)));
   stop();
+  // A film starts by itself, once, when it scrolls into view.
+  if (box.matches('.film') && !calm()) {
+    const watcher = new IntersectionObserver(([e]) => { if (e.isIntersecting) { watcher.disconnect(); if (!at && !timer) start(); } }, { threshold: .8 });
+    watcher.observe(box);
+  }
   return go;
+}
+
+function film(box, { title, items, scenes }) {
+  const actors = items.map(() => el('div')), reel = el('b');
+  box.append(el('h3', {}, title), el('div', { class: 'screen', 'aria-hidden': 'true' }, actors), el('div', { class: 'reel', 'aria-hidden': 'true' }, reel));
+  player(box, scenes, null, i => {
+    items.forEach((n, j) => {
+      const s = scenes[i].state[n.key];
+      actors[j].className = `actor ${n.shape} ${s.tone}${s.hidden ? ' gone' : ''}`;
+      actors[j].style.cssText = `left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%`;
+      actors[j].innerHTML = (n.icon ? icon(n.icon) : '') + `<span>${inline(s.label)}</span>`;
+    });
+    reel.style.width = `${(i + 1) / scenes.length * 100}%`;
+  })(0);
 }
 
 const names = nodes => Object.fromEntries(nodes.map(n => [n.key, n]));

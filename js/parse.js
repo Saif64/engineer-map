@@ -1,41 +1,53 @@
 // Turns the lesson files in content/ into topic objects. Used by the page and by test.mjs.
-const KEY = /^(what|know|ai|do|q|a|got|ref|sim|seq|arch|bars|decide|spot): ?(.*)$/;
-const VISUAL = new Set(['sim', 'seq', 'arch', 'bars', 'decide', 'spot']);
+const KEY = /^(what|know|ai|do|q|a|got|ref|part|sim|seq|arch|bars|decide|spot|film): ?(.*)$/;
+const VISUAL = new Set(['sim', 'seq', 'arch', 'bars', 'decide', 'spot', 'film']);
 
 export function parse(text, branch) {
   const topics = [];
-  let topic, field, visual;
+  let topic, field, visual, part, code = false;
   for (const line of text.split('\n')) {
+    // Inside a code block every line is text, blank ones too.
+    if (field && (code || line.startsWith('```'))) {
+      if (line.startsWith('```')) code = !code;
+      (part || topic)[field] += '\n' + line;
+      continue;
+    }
     if (line.startsWith('== ')) {
       const [id, stage, title] = line.slice(3).split(' | ');
-      topic = { id, stage: +stage, title, branch, refs: [], visuals: [] };
+      topic = { id, stage: +stage, title, branch, refs: [], parts: [], visuals: [] };
       topics.push(topic);
-      field = visual = null;
+      field = visual = part = null;
       continue;
     }
     const m = line.match(KEY);
     if (m) {
       const [, key, rest] = m;
       field = visual = null;
-      if (key === 'ref') {
+      if (!VISUAL.has(key)) part = null;
+      if (key === 'part') {
+        part = { title: rest, text: '', visuals: [] };
+        topic.parts.push(part);
+        field = 'text';
+      } else if (key === 'ref') {
         const [label, url] = rest.split(' | ');
         topic.refs.push({ label, url });
       } else if (VISUAL.has(key)) {
         visual = { type: key, head: rest, lines: [] };
-        topic.visuals.push(visual);
+        (part || topic).visuals.push(visual); // a visual under a part is shown inside the text
       } else {
         field = key;
         topic[key] = rest;
       }
     } else if (visual && line.trim()) visual.lines.push(line);
-    else if (field && line.trim()) topic[field] += '\n' + line;
+    else if (field && line.trim()) (part || topic)[field] += '\n' + line;
   }
-  for (const t of topics) t.visuals = t.visuals.map(readVisual);
+  for (const x of topics.flatMap(t => [t, ...t.parts])) x.visuals = x.visuals.map(readVisual);
   return topics;
 }
 
 function readVisual({ type, head, lines }) {
   if (type === 'sim') return { type, name: head };
+  if (type === 'film') return readFilm(head, lines);
   if (type === 'seq' || type === 'arch') return { type, nodes: head.split('; ').map(readNode), steps: lines.map(readStep) };
   if (type === 'bars') {
     const [caption, unit, scale] = head.split(' | ');
@@ -71,4 +83,39 @@ function readStep(line) {
   if ((m = move.match(/^(\w)#(!?) (.+)$/))) return { kind: 'note', bad: !!m[2], from: m[1], to: m[1], label: m[3], caption };
   if ((m = move.match(/^(\w)([>!~])(\w) (.+)$/))) return { kind: 'msg', bad: m[2] === '!', lost: m[2] === '~', from: m[1], to: m[3], label: m[4], caption };
   throw new Error('Cannot read step: ' + line);
+}
+
+// A film: things on a stage of 100 by 100, then scenes that move, resize, recolour or relabel them.
+//   A box 2,6 46x88 Your app          key, shape (box, chip, icon:name, text, fill), left,top, width x height, label
+//   ~t chip 8,30 24x16 token          ~ means hidden at the start
+//   > t show; t 60,30 bad "refused" :: The caption of this scene.
+function readFilm(title, lines) {
+  const items = [], scenes = [];
+  let state = {};
+  for (const line of lines) {
+    let m;
+    if ((m = line.match(/^(~?)(\w) (box|chip|icon|text|fill)(?::([\w-]+))? ([\d.]+),([\d.]+) ([\d.]+)x([\d.]+) ?(.*)$/))) {
+      const [, off, key, shape, icon, x, y, w, h, label] = m;
+      items.push({ key, shape, icon });
+      state = { ...state, [key]: { x: +x, y: +y, w: +w, h: +h, label, tone: 'plain', hidden: !!off } };
+    } else if ((m = line.match(/^> ?(.*?) ?:: (.+)$/))) {
+      state = { ...state };
+      for (const change of m[1].split('; ').filter(Boolean)) {
+        const [, key, words, label] = change.match(/^(\w)((?: [\w.,]+)*)(?: "([^"]*)")?$/) || [];
+        if (!state[key]) throw new Error('Cannot read film change: ' + change);
+        const now = state[key] = { ...state[key] };
+        if (label != null) now.label = label;
+        for (const word of words.trim().split(' ').filter(Boolean)) {
+          let n;
+          if ((n = word.match(/^([\d.]+),([\d.]+)$/))) [now.x, now.y] = [+n[1], +n[2]];
+          else if ((n = word.match(/^([\d.]+)x([\d.]+)$/))) [now.w, now.h] = [+n[1], +n[2]];
+          else if (word === 'show' || word === 'hide') now.hidden = word === 'hide';
+          else if (/^(plain|hot|good|bad|dim)$/.test(word)) now.tone = word;
+          else throw new Error(`Cannot read "${word}" in film change: ${change}`);
+        }
+      }
+      scenes.push({ state, caption: m[2] });
+    } else throw new Error('Cannot read film line: ' + line);
+  }
+  return { type: 'film', title, items, scenes };
 }
