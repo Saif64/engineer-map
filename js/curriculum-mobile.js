@@ -1,4 +1,4 @@
-// The mobile map: its texts, branches in map order, and the six stages of the core path.
+// The mobile map: its texts, its branches, and the six stages. The path is the map read from top to bottom, so there is no separate ORDER.
 export const MAP = {
   name: 'Mobile engineer', dir: 'content/mobile/', project: 'The wallet app',
   title: 'One phone app, six rounds',
@@ -12,13 +12,13 @@ export const BRANCHES = [
   { id: 'concurrency', name: 'Doing things at once', icon: 'git-branch', hue: 180, side: 'left' },
   { id: 'architecture', name: 'App architecture', icon: 'layers', hue: 155, side: 'left' },
   { id: 'flutter', name: 'Under Flutter', icon: 'feather', hue: 235, side: 'left' },
-  { id: 'ai', name: 'Staying ahead of AI', icon: 'bot', hue: 325, side: 'left' },
+  { id: 'network', name: 'Network in a pocket', icon: 'wifi', hue: 205, side: 'left' },
   { id: 'offline', name: 'Offline & data', icon: 'hard-drive', hue: 265, side: 'right' },
-  { id: 'network', name: 'Network in a pocket', icon: 'wifi', hue: 205, side: 'right' },
   { id: 'security', name: 'Security & hacking', icon: 'shield', hue: 20, side: 'right' },
   { id: 'quality', name: 'Quality for real people', icon: 'users', hue: 125, side: 'right' },
   { id: 'shipping', name: 'Shipping & running', icon: 'rocket', hue: 85, side: 'right' },
   { id: 'design', name: 'Mobile system design', icon: 'pencil-ruler', hue: 295, side: 'right' },
+  { id: 'ai', name: 'Staying ahead of AI', icon: 'bot', hue: 325, side: 'right' },
 ];
 
 export const STAGES = [
@@ -47,13 +47,3 @@ export const STAGES = [
     break: 'Let someone attack your design for an hour: “and now the battery dies”, “and now there are two phones”.',
     prove: 'Four designs explained out loud from a blank page, and one real improvement with the number that shows it.' },
 ];
-
-// The core path, one line per stage.
-export const ORDER = `
-mgap mproc mlife mdeath mmem mmain mframe mstart
-mstate mflow merr mlayers mloop mcancel mstale mlist mimage ftree fpipe mprofile mairev
-mradio mstore mcache moff mretry mconf mmig mbg mpush
-mmodel mlab mrev mhook mkeys mleak mtoken mpin mlink mweb mattest
-mtest mfake mdevice ma11y msign mrelease mflag mcompat mcrash mvitals
-mmethod mdpay mdfeed mdchat maispec mown
-`.trim().split(/\s+/);
