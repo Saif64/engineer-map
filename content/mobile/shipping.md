@@ -6,6 +6,10 @@ know: You've met an "expired certificate" on release day. Now you know what it w
 part: The problem: a file has no sender
 An app is a file. Files get copied, changed and passed on. When an update arrives, the phone has to know whether it comes from you. The name `com.example.wallet` proves nothing, because anyone can type it.
 This matters because an update gets everything the old version had: the private folder, the login, the permissions. A false update would walk straight into the [[mproc|sandbox]].
+quiz: Someone builds an app with the same name as yours. Why isn't that enough to replace your app?
+* The signature isn't yours. :: An update has to come from the same people as the app that's already there.
+- The store owns the name. :: Anyone can type a name. The phone needs something better.
+- The file is bigger. :: The size proves nothing.
 part: How a signature works
 You create a **key pair**: two long numbers that belong together. The **private key** stays secret. The **public key** may be seen by everyone, and it travels inside your app in a **certificate**, a small file that names the owner of the key.
 1. The build tool calculates a **hash** of the app: a short fingerprint that changes completely when one byte changes.
@@ -31,6 +35,10 @@ u chip 4,28 34x18 update, key A
 part: Two keys, so that a mistake can be repaired
 If the one key that phones remember is lost, no update is possible. If it's stolen, you can't take it back from the phones.
 **Play App Signing** splits the job. You sign with an **upload key**, which only proves to Google that the file comes from your team. Google then signs with the **app signing key**, which is the one that phones know. If the upload key is lost or stolen, you ask for a reset. The phones don't notice.
+quiz: Your upload key gets stolen. What do your users have to do?
+- Install the app again :: Their phones know the app signing key, and that one is safe with Google.
+* Nothing :: You ask Google for a new upload key. The phones don't notice.
+- Change their passwords :: The upload key only proves to Google that a file comes from your team.
 part: A worked example
 At 10:00 a developer pushes `upload.jks` and `key.properties` to a public repository. At 11:00 someone notices.
 1. Request an upload key reset in the Play Console, using a new key made on a safe machine.
@@ -91,6 +99,10 @@ part: Why there's no way back
 On a server, you own the machine. You put the old version back, and the next request gets the old code.
 A phone belongs to someone else. You can only **offer** an update, and the phone takes it when it's charging, on Wi-Fi, or never. There's also no button for going back: a normal update must have a higher **version code**, the number that the system uses to compare builds. So the old version isn't accepted over the new one.
 There's a good reason for that. Old versions have known security holes, and a new version may already have changed the database on the phone.
+quiz: The new version is bad. How do you bring the old code back to people's phones?
+- Offer the old version again in the store :: The system doesn't accept a lower number over a higher one.
+- Remove the app from the store :: Those who have the bad version keep it.
+* Release the old code with a higher number :: To the phone, it's a normal update.
 part: Make the first step small
 If you can't undo a mistake, keep it small. In a **staged rollout**, the store offers the update to a random part of your users. You watch, and then you raise the share.
 **Google Play** lets you choose the percentages and decide when to go on. If you **halt**, no additional people get the version. Those who have it keep it. If you resume, the same group is affected.
@@ -108,6 +120,10 @@ d chip 72,38 24x18 v1
 > S bad "halted"; b good; c good; d good :: The other three are safe. But the first phone still has the broken version.
 > S hot "Store: v3"; b plain; c plain; d plain :: You can't pull version 2 back. You publish version 3: the old code with a higher number.
 > n good "v3"; S plain :: The phone is healthy only after it installs that. Until then, its owner lives with the crash.
+quiz: You halt a staged rollout at 5%. What happens to those 5%?
+* They keep the new version. :: A halt only stops more people from getting it.
+- They get the old version back. :: Nothing goes back by itself on a phone.
+- Their app stops working. :: The halt changes what the store offers, not what's already installed.
 part: Decide the stop rule before you press
 While a release runs, everyone wants it to go well. A small rise looks like bad luck. So write down the rule while you're calm: **which number**, compared with **what**, after **how many sessions**, and **who** presses halt.
 Compare the new version with the old one **over the same days**. Look at crashes and hangs, and also at the actions that matter, such as finished payments. A failing button leaves no crash report.
@@ -175,6 +191,10 @@ bool useNewPayment(SharedPreferences prefs) =>
 ```
 `getBool` returns the stored answer, or nothing if the app never got one. Then `?? false` picks the old, known flow. The default has to be the harmless choice, because it's used when you can't reach the phone.
 For "5% of users", the server turns the user's ID and the flag's name into a number from 0 to 99. Everyone below 5 gets the feature. The same person always gets the same number, so the feature doesn't come and go. When you raise it to 20, the first 5% stay in.
+quiz: The app starts for the first time, and the flag server can't be reached. Which payment flow runs?
+- The new one, so that everyone gets it :: The default is used when you can't reach the phone. So it must be the harmless choice.
+* The old one, from the default in the code :: No stored answer and no server leaves only the default: the old, known flow.
+- None, until the server answers :: The app never waits for a flag. It must work without the server.
 part: When does a change count?
 If the value changes while someone's paying, the screen mustn't jump to another flow. Read the flag **once**, when the task begins, and keep it until the task ends.
 A kill switch pulls in the other direction: you want it to work soon. So ask again when the app returns to the foreground, and use the new answer for the next payment. For real danger, the **server** must also refuse the new flow. It's the only place that you control at once.
@@ -192,6 +212,10 @@ z chip 73,66 22x18 new
 > x good "old" :: Phone A opens the app again, asks, and returns to the old flow.
 > y hot "paying" :: Phone B is in the middle of a payment. It finishes that one, and asks before the next.
 > y good "old"; z bad "offline" :: Phone C is in a tunnel and keeps its last answer. When it's back, the server must refuse the new flow.
+quiz: You switch off the new flow while someone is paying with it. What does their screen do?
+- It jumps to the old flow at once. :: A screen mustn't change under someone's finger.
+- It closes. :: Then they wouldn't know what happened to their money.
+* It finishes the payment as it began. :: The flag is read once per task. In real danger, the server refuses the new flow.
 part: Flags have a price
 Each flag has two positions. Two flags give four versions of your app, and ten give 1,024. Nobody tests them all.
 So a flag needs an **owner** and an **end date** on the day it's born. When the feature is on for everyone and stays calm, delete the flag and the old code. A few kill switches may live longer. Test their "off" position regularly, or it won't work on the day you need it.
@@ -276,11 +300,19 @@ y chip 60,72 32x18 funds: 500
 > x bad "crash" :: Last year's app still looks for balance. It finds nothing and crashes. You can't change that app.
 > S good "both fields"; x good "balance: 500" :: The repair happens on the server. It sends both names, and each app finds the one it knows.
 > S plain "both fields"; x plain; y plain :: The old name stays until almost nobody reads it. The server carries the past, because phones can't.
+quiz: Which change on the server is safe for old apps?
+* Adding a new field to an answer :: Old apps ignore what they don't know. Most JSON code does, but check yours.
+- Renaming a field :: Every old app still reads the old name and finds nothing.
+- Sending `amount` in cents from now on :: The worst kind. Nothing crashes, and every number is wrong.
 part: The door you need from day one
 Some day you'll have to say "this version can't go on". That works only if the old app **understands the message**, so the code for it must already be there.
 With each request, the app sends its platform and its **build number**. The server compares that with the lowest number it supports. If the app is too old, it sends a fixed error code, such as `app_too_old`. The app then shows a screen with one sentence and a button to the store.
 Compare build numbers as numbers. As text, version "9" is larger than "10", because the first characters are compared.
 Android also has **in-app updates** from Google Play. The flexible kind downloads while people go on using the app. The immediate kind covers the screen while it updates. The person can still cancel it, so your app must decide what happens then.
+quiz: When do you build the screen that says "this version is too old"?
+- When the first version gets too old :: That version is already out there, and you can't add anything to it.
+* In the very first version :: An old app can only show what it was built with.
+- Never, because the store updates everyone :: Updates may be switched off, or the phone is full or too old.
 part: A worked example
 The wallet wants to send amounts in cents, as `amount_minor`. Until now it was `amount`, with a decimal point. The numbers are examples.
 1. The server sends both fields: `"amount": 12.5, "amount_minor": 1250`.
@@ -359,11 +391,19 @@ n fill 8,80 32x12 build 41
 > r 58,68 hot; h show; o bad :: With the dictionary of build 40, the address would lead to a wrong line. Each build has its own.
 > o dim; n good; r hide; l show good :: The dictionary of build 41 fits. The address becomes a file and a line.
 > D hot; l good :: So store the symbols with every build. You can't create them later from the installed app.
+quiz: A crash report shows only addresses such as `0x1a2f40`. What's missing?
+- The last breadcrumbs before it :: They tell you what happened before. They don't turn addresses into names.
+- A newer phone :: The phone has nothing to do with it. A release build contains no function names.
+* The symbols of that build :: They're the dictionary from addresses to names, and each build has its own.
 part: From one report to a cause
 The line tells you **where** it broke, and rarely **why**. For that you need what happened before.
 **Breadcrumbs** are short notes that the app keeps while it runs: "opened send screen", "went offline", "tapped pay". The report brings the last ones along. Never write names, amounts or tokens into them, because reports go to another company's server.
 Then look at **what the reports share**. A tool puts crashes with the same trace into one **group**. In that group, compare app version, system version, phone model and free memory. If 95% are on one system version, that's your first clue.
 Sort groups by the number of **people**. One phone that crashes 400 times is one unhappy person. 300 phones that crash once are 300.
+quiz: Crash A happened 400 times on one phone. Crash B happened once on 300 phones. Which do you look at first?
+- Crash A, because it happens more often :: It's one unhappy person.
+* Crash B, because it hits more people :: Sort by the number of people, not by the number of crashes.
+- The newer one :: The date doesn't tell you how many people have the problem.
 part: A worked example
 Version 41 is at 5%. A new group appears: 220 people, "null value in `ReceiptPage`". The numbers are examples.
 - **Since when?** Only version 41. So the rollout is halted.
@@ -442,6 +482,10 @@ know: The average start is 1.4 s and everyone is happy. One in ten waits for fiv
 part: Your desk isn't the world
 A trace from your own phone answers "why is this slow?". It can't answer "how many people have this problem?". Your phone is probably fast, charged, on Wi-Fi and has free storage.
 So there are two kinds of measuring. In the **lab**, you repeat one case on one phone to find a cause. In the **field**, the app measures itself on real phones and sends a few numbers. The field tells you what to work on, and the lab tells you how to repair it.
+quiz: You want to know how many people have a slow start. Where do you measure?
+- On your own phone :: It's probably fast, charged and on Wi-Fi. That tells you why, not how many.
+* On your users' phones :: That's the field. It tells you what to work on, and the lab tells you how to repair it.
+- In an emulator :: It runs on your computer, and that's even further away from them.
 part: Why the average lies
 Put ten app starts in order, in seconds: 0.8, 0.8, 0.9, 0.9, 1.0, 1.0, 1.1, 1.2, 3.1, 5.0.
 The **average** is 1.58. Nobody in this list had a start like that: eight were faster, and two were much slower.
@@ -461,6 +505,10 @@ e fill 2,72 62x11 6.2 s
 > e 72x11 bad "7.2 s" :: The fifth phone has little memory. The cache makes it slower.
 > v good "average 1.9 s" :: The average got better, so the report says "improved". The person who already waited longest now waits longer.
 > v dim; e hot :: That's why you look at the slow end separately. The average hides it.
+quiz: The 90th percentile of your start time is 3.1 seconds. What does that mean?
+- The average start takes 3.1 seconds. :: The average is another number, and it can describe a start that nobody had.
+- Nine in ten people wait 3.1 seconds. :: It's the other way round: nine in ten starts take 3.1 seconds or less.
+* One start in ten takes longer than that. :: That's the slow tail, where people leave without telling you.
 part: What to measure, and how
 Choose moments that a person would notice. A **cold start** runs from the tap on the icon to the first useful screen, when no process existed before. "Pay" runs from the tap to the result. Write down exactly where each clock starts and stops, or two versions can't be compared.
 In your code, use a clock that only counts forward, such as Dart's `Stopwatch`. The normal time of day can jump when the phone corrects it.
