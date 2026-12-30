@@ -1,6 +1,6 @@
 == secscope | 1 | Permission before testing
 what: You get a ticket asking you to review a wallet receipt. How far may you go? An ethical assessment starts with a written decision by someone who can authorize it. Your first skill is knowing when to stop.
-know: All the people, events and systems in this course are fictional. Play the trace above, then check your answers in the lab. A hint explains where to look. After a miss you can open the reasoning. Solving every check saves room completion in this browser.
+know: All the people, events and systems in this course are fictional. Follow the trace above, then check your answers in the lab. A hint explains where to look. After a miss you can open the reasoning. Solving every check saves room completion in this browser.
 part: Write a test agreement
 **Scope** names the exact assets and data you may examine. **Rules of engagement** add allowed methods, a start and end, a named contact, limits and stop conditions. A colleague’s suggestion, a company login or ownership of a phone gives no permission to test the services it reaches.
 Separate observation from action. If the exercise unexpectedly reveals private information, stop, protect the minimum necessary evidence and contact the designated owner. Avoid copying the data or expanding the review to establish scale.

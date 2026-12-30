@@ -16,7 +16,7 @@ export function overview(main, core, level, goal, stage) {
   const items = modules[active - 1], module = STAGES[active - 1];
   const completed = done(core), total = core.length;
   const selector = el('select', { 'aria-label': 'Choose module', onchange: e => { location.hash = '#/stage/' + e.target.value; } },
-    BRANCHES.map((b, i) => el('option', { value: String(i + 1), selected: i + 1 === active }, number(i + 1) + '  ' + b.name)));
+    BRANCHES.map((b, i) => el('option', { value: String(i + 1), selected: i + 1 === active }, `${number(i + 1)}  ${b.name}, ${done(modules[i])} of ${modules[i].length} solved`)));
   main.className = 'academy';
   main.replaceChildren(
     el('section', { class: 'hero' },
@@ -26,10 +26,7 @@ export function overview(main, core, level, goal, stage) {
       el('div', { class: 'herofoot' }, goal ? link(goal, (core.some(t => level(t.id)) ? 'Resume room ' : 'Start room ') + number(core.indexOf(goal) + 1)) : link(core[0], 'Review rooms'),
         el('div', { class: 'overall' }, el('small', {}, `${completed} of ${total} rooms complete`), progress(completed, total)))),
     el('div', { class: 'workspace' },
-      el('nav', { class: 'modules', 'aria-label': 'Modules' },
-        el('h2', {}, 'Modules', tag(number(modules.length))), selector,
-        BRANCHES.map((b, i) => el('a', { href: '#/stage/' + (i + 1), 'aria-current': i + 1 === active ? 'true' : null },
-          glyph(b.icon), b.name, el('small', {}, done(modules[i]) + '/' + modules[i].length)))),
+      el('nav', { class: 'modules', 'aria-label': 'Modules' }, selector),
       el('section', { class: 'module' }, tag(`Module ${number(active)}  /  ${number(modules.length)}`),
         el('h2', {}, module.name), el('p', {}, module.goal),
         items.map(t => {

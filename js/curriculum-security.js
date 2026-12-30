@@ -1,7 +1,7 @@
 export const MAP = {
   name: 'Security engineer', dir: 'content/security/', project: 'Wallet review',
   title: 'Ethical hacking & defense',
-  intro: 'Start at room 1 and follow the numbers. Play the trace, inspect the fictional evidence, and solve the lab. Each stage produces a piece of your security review. Stay inside the exercises. Real assessments need written permission and a stop plan.',
+  intro: 'Start at room 1 and follow the numbers. Follow the trace, inspect the fictional evidence, and solve the lab. Each stage produces a piece of your security review. Stay inside the exercises. Real assessments need written permission and a stop plan.',
   others: [
     { href: '../', name: 'Engineer map', line: 'Explore the wallet service in' },
     { href: '../mobile-engineer/', name: 'Mobile engineer', line: 'Explore the phone app in' },
