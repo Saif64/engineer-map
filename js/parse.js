@@ -1,6 +1,6 @@
 // Turns the lesson files in content/ into topic objects. Used by the page and by test.mjs.
-const KEY = /^(what|know|ai|do|q|a|got|ref|part|sim|seq|arch|bars|decide|spot|film): ?(.*)$/;
-const VISUAL = new Set(['sim', 'seq', 'arch', 'bars', 'decide', 'spot', 'film']);
+const KEY = /^(what|know|ai|do|q|a|got|ref|part|sim|seq|arch|bars|decide|spot|film|lab): ?(.*)$/;
+const VISUAL = new Set(['sim', 'seq', 'arch', 'bars', 'decide', 'spot', 'film', 'lab']);
 
 export function parse(text, branch) {
   const topics = [];
@@ -22,6 +22,9 @@ export function parse(text, branch) {
     const m = line.match(KEY);
     if (m) {
       const [, key, rest] = m;
+      if (visual?.type === 'lab' || (key === 'lab' && part)) {
+        throw new Error(topic.id + ': a lab must be the final top-level block');
+      }
       field = visual = null;
       if (!VISUAL.has(key)) part = null;
       if (key === 'part') {
@@ -41,12 +44,26 @@ export function parse(text, branch) {
     } else if (visual && line.trim()) visual.lines.push(line);
     else if (field && line.trim()) (part || topic)[field] += '\n' + line;
   }
-  for (const x of topics.flatMap(t => [t, ...t.parts])) x.visuals = x.visuals.map(readVisual);
+  for (const x of topics.flatMap(t => [t, ...t.parts])) {
+    x.visuals = x.visuals.map(readVisual);
+    if (x.visuals.at(-1)?.type === 'lab') x.lab = x.visuals.pop();
+  }
   return topics;
 }
 
 function readVisual({ type, head, lines }) {
   if (type === 'sim') return { type, name: head };
+  if (type === 'lab') {
+    const evidence = [], tasks = [], cases = [], controls = [];
+    for (const line of lines) {
+      const [a, b, c, d] = line.slice(2).split(' | ');
+      if (line.startsWith('? ')) tasks.push({ prompt: a, answer: b, hint: c, why: d });
+      else if (line.startsWith('> ')) cases.push({ id: a, label: b, expected: c });
+      else if (line.startsWith('+ ')) controls.push({ label: a, blocks: b.split(',') });
+      else evidence.push(line);
+    }
+    return { type, title: head, evidence: evidence.join('\n'), tasks, cases, controls };
+  }
   if (type === 'film') return readFilm(head, lines);
   if (type === 'seq' || type === 'arch') return { type, nodes: head.split('; ').map(readNode), steps: lines.map(readStep) };
   if (type === 'bars') {
