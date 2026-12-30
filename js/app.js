@@ -1,7 +1,8 @@
 import { progressStore } from './progress.js';
 import { parse } from './parse.js';
 import { ROOT, el, icon, inline, prose } from './dom.js';
-import { render } from './visuals.js';
+import { pagesOf, open } from './pages.js';
+import { graph } from './graph.js';
 
 const $ = s => document.querySelector(s);
 const main = $('#main');
@@ -15,7 +16,7 @@ $('.skip').addEventListener('click', e => {
 
 // ---------- data and progress ----------
 let MAP, BRANCHES, STAGES, ORDER, overview, room, branchOf, byId, core;
-let topics = [];
+let topics = [], LINKS = []; // LINKS: pairs of lessons where one mentions the other
 
 const store = progressStore(toast);
 const { level, set: setLevel } = store;
@@ -23,7 +24,7 @@ addEventListener('storage', event => {
   if (event.key !== store.key && event.key !== null) return;
   store.refresh();
   // Keep an open exercise intact while another tab saves progress.
-  if (main.matches('.map, .path, .academy:not(.training)')) route();
+  if (main.matches('.graph, .list, .academy:not(.training)')) route();
 });
 const nextUp = () => core.find(t => level(t.id) < 2);
 const named = t => t.stage ? `${core.indexOf(t) + 1}. ${t.title}` : t.title;
@@ -37,183 +38,134 @@ function toast(text) {
 }
 
 // ---------- map ----------
-const view = { zoom: null, coreOnly: false, closed: null, x: null, y: null };
-const isWide = () => innerWidth >= 900;
-
 function mapPage() {
-  const wide = isWide();
-  if (!view.closed) view.closed = new Set(wide ? [] : BRANCHES.map(b => b.id).filter(id => id !== nextUp()?.branch));
-  const world = el('div', { class: 'world' + (wide ? '' : ' narrow') });
-  const canvas = el('div', { class: 'canvas', tabindex: '-1' }, world);
-  const size = drawMap(world, wide);
-  const goal = nextUp(), done = core.filter(t => level(t.id) === 2).length;
-  const zoomTo = z => {
-    const old = view.zoom, cx = canvas.scrollLeft + canvas.clientWidth / 2, cy = canvas.scrollTop + canvas.clientHeight / 2;
-    view.zoom = Math.max(.3, Math.min(2, z));
-    world.style.zoom = view.zoom;
-    canvas.scrollTo(cx * view.zoom / old - canvas.clientWidth / 2, cy * view.zoom / old - canvas.clientHeight / 2);
-  };
-  const tool = (name, label, fn) => el('button', { class: 'round', 'aria-label': label, title: label, html: icon(name), onclick: fn });
-  const bar = el('div', { class: 'mapbar' },
-    wide && tool('minus', 'Zoom out', () => zoomTo(view.zoom / 1.2)),
-    wide && tool('plus', 'Zoom in', () => zoomTo(view.zoom * 1.2)),
-    wide && tool('maximize', 'Fit the whole map', () => zoomTo(Math.min(canvas.clientWidth / size.w, canvas.clientHeight / size.h))),
-    core.length < topics.length && el('button', { class: 'pill', 'aria-pressed': String(view.coreOnly), onclick: () => { view.coreOnly = !view.coreOnly; keep(); route(); } }, 'Core path only'),
-    el('button', { class: 'pill', onclick: () => { view.closed = new Set(view.closed.size ? [] : BRANCHES.map(b => b.id)); view.y = null; route(); } }, view.closed.size ? 'Open all' : 'Close all'));
-  const next = goal
-    ? el('a', { class: 'next', href: '#/t/' + goal.id }, el('small', {}, done ? `${done} of ${core.length} on the core path. Next:` : 'Start here:'), el('b', { html: named(goal) + icon('arrow-right') }))
-    : el('a', { class: 'next', href: '#/path' }, el('small', {}, 'Core path complete'), el('b', { html: (core.length === topics.length ? 'Review the path' : 'Now go deeper') + icon('arrow-right') }));
-  const keep = () => { view.x = canvas.scrollLeft; view.y = canvas.scrollTop; };
-  canvas.addEventListener('scroll', keep, { passive: true });
-  canvas.addEventListener('wheel', e => { if (e.ctrlKey && wide) { e.preventDefault(); zoomTo(view.zoom * Math.exp(-e.deltaY / 120)); } }, { passive: false });
-  canvas.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse' || e.button || e.target.closest('a,button')) return;
-    const from = [e.clientX + canvas.scrollLeft, e.clientY + canvas.scrollTop];
-    const move = m => canvas.scrollTo(from[0] - m.clientX, from[1] - m.clientY);
-    canvas.classList.add('drag');
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', () => { removeEventListener('pointermove', move); canvas.classList.remove('drag'); }, { once: true });
-  });
-  main.className = 'map';
-  main.replaceChildren(canvas, bar, next);
-  view.zoom = wide ? view.zoom || Math.min(1.15, Math.max(.75, canvas.clientWidth / (size.w + 48))) : 1;
-  world.style.zoom = view.zoom;
-  const start = view.y == null && world.querySelector('.goal');
-  if (start) start.scrollIntoView({ block: 'center', inline: wide ? 'center' : 'nearest' });
-  else if (view.y == null) canvas.scrollTo((size.w * view.zoom - canvas.clientWidth) / 2, wide ? size.rootY * view.zoom - canvas.clientHeight / 2 : 0);
-  else canvas.scrollTo(view.x, view.y);
+  const layered = !ORDER && STAGES.length < BRANCHES.length; // stages hold several branches, so they get their own ring
+  const known = list => `${list.filter(t => level(t.id) === 2).length} of ${list.length} done`;
+  const stageOf = b => topics.find(t => t.branch === b.id && t.stage)?.stage;
+  const hubs = BRANCHES.map(b => ({ key: '/' + b.id, parent: layered ? '/' + stageOf(b) : 'root', title: b.name, note: known(topics.filter(t => t.branch === b.id)), icon: b.icon, hue: b.hue }));
+  const stages = layered ? STAGES.map((s, i) => ({ key: '/' + (i + 1), parent: 'root', title: s.name, note: `Stage ${i + 1}, ${known(core.filter(t => t.stage === i + 1))}`, mark: i + 1, hue: BRANCHES.find(b => stageOf(b) === i + 1).hue })) : [];
+  const lessons = BRANCHES.flatMap(b => topics.filter(t => t.branch === b.id)).map(t => ({ id: t.id, parent: '/' + t.branch, title: t.title, about: t.what.split('\n')[0].split(/(?<=[.?!]) /)[0], n: t.stage ? core.indexOf(t) + 1 : 0, hue: branchOf[t.branch].hue, level: level(t.id), status: LEVELS[level(t.id)] }));
+  main.className = 'graph';
+  graph(main, { name: MAP.name, hubs: [...stages, ...hubs], lessons, links: LINKS, goal: nextUp()?.id, begin: core.some(t => level(t.id)) ? 'Continue with' : 'Start here' });
 }
 
-const otherMap = m => el('a', { class: 'pill other', href: m.href, html: m.name + icon('arrow-right') });
+// ---------- list ----------
+// One column, read from top to bottom. A stage opens in place and shows its lessons as numbered stops on a line.
+const view = { open: null, y: 0 };
 
-// Places branches and topics, then draws the curves. Wide screens get a two-sided map, phones a one-sided tree.
-function drawMap(world, wide) {
-  const listed = b => topics.filter(t => t.branch === b.id && (!view.coreOnly || t.stage));
-  const paths = [], nodes = [];
-  const topicW = 232, branchW = 176, rowH = wide ? 40 : 46, W = wide ? 1240 : Math.min(innerWidth - 24, 640);
-  const add = (node, x, y, w) => { node.style.cssText += `left:${x}px;top:${y}px;width:${w}px`; nodes.push(node); };
-  const curve = (x1, y1, x2, y2, hue, cls = '') => paths.push(`<path class="${cls}" style="--h:${hue}" d="M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}"/>`);
-  const branchNode = (b, list) => {
-    const closed = view.closed.has(b.id), known = list.filter(t => level(t.id) === 2).length, stages = new Set(list.map(t => t.stage).filter(Boolean));
-    return el('button', { class: 'branch', style: `--h:${b.hue};`, 'aria-expanded': String(!closed),
-      html: `${icon(b.icon)}<span>${b.name}<small>${stages.size === 1 ? `Stage ${[...stages]}, ` : ''}${known} of ${list.length}</small></span>${icon(closed ? 'plus' : 'minus')}`,
-      onclick: () => { if (closed) view.closed.delete(b.id); else view.closed.add(b.id); route(); $(`[data-branch="${b.id}"]`)?.focus({ preventScroll: true }); }, 'data-branch': b.id });
-  };
-  const goal = nextUp()?.id;
-  const topicNode = (t, b, side) => el('a', { class: `topic ${side} l${level(t.id)}${t.stage ? ' core' : ''}${t.id === goal ? ' goal' : ''}`, href: '#/t/' + t.id, style: `--h:${b.hue};`,
-    'aria-label': `${named(t)}. ${LEVELS[level(t.id)]}${t.stage ? ', core path' : ''}` }, el('i'), el('span', {}, named(t)));
-  let H = 0, rootY = 0;
-
-  if (wide) {
-    const plan = side => {
-      let y = 0;
-      const items = BRANCHES.filter(b => b.side === side).map(b => {
-        const list = listed(b), h = view.closed.has(b.id) ? 64 : Math.max(64, list.length * rowH);
-        const item = { b, list, y, h };
-        y += h + 30;
-        return item;
-      });
-      return { items, h: y - 30 };
-    };
-    const left = plan('left'), right = plan('right');
-    H = Math.max(left.h, right.h) + 48;
-    rootY = H / 2;
-    for (const [side, p] of [['left', left], ['right', right]]) {
-      const flip = side === 'left', top = (H - p.h) / 2, X = (x, w) => flip ? W - x - w : x;
-      for (const { b, list, y, h } of p.items) {
-        const cy = top + y + h / 2, bx = 780, tx = bx + branchW + 52;
-        const edge = x => flip ? W - x : x;
-        curve(edge(W / 2 + 80), rootY, edge(bx), cy, b.hue, 'trunk');
-        add(branchNode(b, list), X(bx, branchW), cy - 27, branchW);
-        if (view.closed.has(b.id)) continue;
-        list.forEach((t, i) => {
-          const ty = top + y + (h - list.length * rowH) / 2 + i * rowH + rowH / 2;
-          curve(edge(bx + branchW), cy, edge(tx + 9), ty, b.hue, t.stage ? '' : 'deep');
-          add(topicNode(t, b, side), X(tx, topicW), ty - rowH / 2, topicW);
-        });
-      }
-    }
-    const done = core.filter(t => level(t.id) === 2).length;
-    add(el('a', { class: 'root', href: '#/path', html: `<b>${MAP.name}</b><small>${done} of ${core.length} core topics</small>` }), W / 2 - 100, rootY - 44, 200);
-    MAP.others.forEach((m, i) => add(otherMap(m), W / 2 - 100, rootY + 54 + 50 * i, 200));
-  } else {
-    let y = 12;
-    for (const m of MAP.others) { add(otherMap(m), 0, y, W); y += 56; }
-    for (const b of BRANCHES) {
-      const list = listed(b), top = y + 27;
-      add(branchNode(b, list), 0, y, W);
-      y += 62;
-      if (!view.closed.has(b.id)) for (const t of list) {
-        paths.push(`<path class="${t.stage ? '' : 'deep'}" style="--h:${b.hue}" d="M22 ${top + 27}V${y + rowH / 2 - 12}q0 12 12 12h12"/>`);
-        add(topicNode(t, b, 'right'), 40, y, W - 40);
-        y += rowH;
-      }
-      y += 10;
-    }
-    H = y + 150;
-  }
-  world.style.cssText = `width:${W}px;height:${H}px`;
-  world.innerHTML = `<svg class="links" width="${W}" height="${H}" aria-hidden="true">${paths.join('')}</svg>`;
-  world.append(...nodes);
-  return { w: W, h: H, rootY };
+function listPage() {
+  const goal = nextUp(), known = list => list.filter(t => level(t.id) === 2).length, done = known(core);
+  view.open ??= new Set([goal?.stage]);
+  const stop = t => el('li', { class: t.stage ? '' : 'extra', style: `--h:${branchOf[t.branch].hue}` },
+    el('a', { class: `l${level(t.id)}`, href: '#/t/' + t.id, 'aria-label': `${named(t)}. ${LEVELS[level(t.id)]}${t.stage ? '' : ', optional'}`, 'aria-current': t === goal ? 'step' : null },
+      el('i', { html: level(t.id) === 2 ? icon('check') : t.stage ? core.indexOf(t) + 1 : '' }), el('span', {}, t.title), t === goal && el('small', {}, done ? 'Next' : 'Start here')));
+  const group = (b, list) => [
+    b && el('h3', { style: `--h:${b.hue}`, html: `<i>${icon(b.icon)}</i>${b.name}` }),
+    el('ol', { class: 'stops' }, list.filter(t => t.stage).map(stop), list.some(t => !t.stage) && el('li', { class: 'aside', style: `--h:${b.hue}` }, 'Optional, for later'), list.filter(t => !t.stage).map(stop))];
+  const stage = (n, mark, name, about, body, count) => el('details', { class: 'leg', open: view.open.has(n), ontoggle: e => view.open[e.target.open ? 'add' : 'delete'](n) },
+    el('summary', {}, el('b', { html: mark }), el('span', {}, el('h2', {}, name), about), el('small', {}, count), el('span', { html: icon('chevron-down') })), body);
+  main.className = 'list';
+  main.replaceChildren(
+    el('h1', { tabindex: '-1' }, MAP.title), el('p', {}, MAP.intro),
+    el('a', { class: 'begin', href: goal ? '#/t/' + goal.id : '#/t/' + core[0].id },
+      el('span', {}, el('small', {}, !goal ? 'All done' : done ? 'Continue with' : 'Start here'), el('b', {}, goal ? named(goal) : 'Review from the first lesson')), el('span', { html: icon('arrow-right') })),
+    el('div', { class: 'tools' }, el('small', {}, `${done} of ${core.length} lessons done`), el('button', { class: 'pill quiet', onclick: () => { const all = [...main.querySelectorAll('.leg')], open = !all.every(d => d.open); all.forEach(d => { d.open = open; }); } }, 'Open or close all stages')),
+    ...STAGES.map((s, i) => {
+      const list = core.filter(t => t.stage === i + 1);
+      // When the path is the map, a stage holds whole branches, with their optional topics.
+      const groups = ORDER ? [group(null, list)] : BRANCHES.filter(b => list.some(t => t.branch === b.id)).map(b => group(b, topics.filter(t => t.branch === b.id)));
+      return stage(i + 1, String(i + 1), s.name, s.goal, el('div', {}, groups.flat(),
+        el('section', { class: 'project' }, el('h3', { html: `<i>${icon('hammer')}</i>${MAP.project}, round ${i + 1}` }), el('dl', {}, [['Build', s.build], ['Break', s.break], ['Prove', s.prove]].map(([k, v]) => [el('dt', {}, k), el('dd', { html: inline(v) })]).flat()))), `${known(list)} of ${list.length}`);
+    }),
+    ORDER ? stage('more', icon('plus'), 'Go deeper', 'Not needed for the first round. Come back when a project makes you curious.', el('div', {}, BRANCHES.map(b => [b, topics.filter(t => t.branch === b.id && !t.stage)]).filter(([, list]) => list.length).map(([b, list]) => group(b, list)).flat()), String(topics.length - core.length)) : '',
+    el('section', { class: 'others' }, el('h2', {}, 'Other maps'), MAP.others.map(m => el('p', {}, m.line + ' ', el('a', { href: m.href }, m.name), '.'))));
 }
 
 // ---------- lesson ----------
-function lessonPage(t) {
-  if (room) return room(main, t, core, level, setLevel);
-  const b = branchOf[t.branch], line = t.stage ? core : topics.filter(x => x.branch === t.branch && !x.stage), at = line.indexOf(t);
-  const status = el('div', { class: 'status', role: 'group', 'aria-label': 'Your progress' });
-  const paint = () => status.replaceChildren(...LEVELS.map((name, i) => el('button', { 'aria-pressed': String(level(t.id) === i), onclick: () => { const saved = setLevel(t.id, i); paint(); if (saved && i === 2) toast(nextUp() ? 'Nice. Next on the core path: ' + named(nextUp()) : 'That was the last core topic. The whole path is done.'); } }, name)));
-  paint();
-  const part = (name, ic, body, cls = '') => el('section', { class: cls }, el('h2', { html: icon(ic) + name }), el('div', { html: prose(body) }));
-  const answer = el('div', { class: 'answer', hidden: true, html: prose(t.a) });
-  const show = el('button', { class: 'pill main', disabled: true, onclick: () => { answer.hidden = false; show.hidden = said.hidden = true; } }, 'Compare with the answer');
-  const said = el('button', { class: 'pill quiet', onclick: () => { show.disabled = false; show.click(); } }, 'I said it out loud');
-  const guess = el('textarea', { id: 'guess', rows: 3, placeholder: 'Your answer, in your own words', 'aria-label': 'Your answer', oninput: () => { show.disabled = guess.value.trim().length < 12; } });
-  const step = (x, dir) => x ? el('a', { href: '#/t/' + x.id, class: dir, html: dir === 'prev' ? `${icon('arrow-left')}<span><small>Before</small>${named(x)}</span>` : `<span><small>Next</small>${named(x)}</span>${icon('arrow-right')}` }) : el('span');
-  main.className = 'lesson';
-  main.replaceChildren(
-    el('div', { class: 'band', style: `--h:${b.hue}` }, el('div', {},
-      el('p', { class: 'crumb', html: `<a href="#/">${icon(b.icon)}${b.name}</a> <span>${t.stage ? `Stage ${t.stage}: ${STAGES[t.stage - 1].name}` : 'Go deeper'}</span>` }),
-      el('h1', { tabindex: '-1' }, named(t)), status)),
-    el('div', { class: 'columns' },
-      el('div', { class: 'see' }, t.visuals.map(render)),
-      el('article', {},
-        part('In short', 'book-open', t.what),
-        part('You already know this', 'smartphone', t.know),
-        t.parts.map(p => el('section', {}, el('h2', {}, p.title), el('div', { html: prose(p.text) }), p.visuals.map(render))),
-        part('What AI gets wrong', 'bot', t.ai, 'warn'),
-        part('Build it or break it', 'hammer', t.do),
-        el('section', { class: 'check' }, el('h2', { html: icon('circle-help') + 'Check yourself' }), el('div', { html: prose(t.q) }), guess, el('div', { class: 'tools' }, show, said), answer),
-        part('You’ve got it when', 'target', t.got),
-        el('section', {}, el('h2', { html: icon('external-link') + 'Sources, if you want more' }), el('ul', { class: 'refs' }, t.refs.map(r => el('li', {}, el('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.label), el('small', {}, new URL(r.url).hostname.replace('www.', ''))))))),
-    ),
-    el('nav', { class: 'steps', 'aria-label': 'Next and previous topic' }, step(line[at - 1], 'prev'), step(line[at + 1] || (!t.stage && nextUp()), 'nextone')));
-}
+// One short page at a time. The page number is part of the address, so a reload or a link comes back to it.
+let turn = null; // the keyboard's way to the open lesson
 
-// ---------- path ----------
-function pathPage() {
-  const chip = t => el('a', { class: `chip l${level(t.id)}${t.stage ? '' : ' deep'}`, href: '#/t/' + t.id, style: `--h:${branchOf[t.branch].hue}` }, el('i'), named(t));
-  const chips = list => el('div', { class: 'chips' }, list.map(chip));
-  // When the path is the map, a stage shows its branches whole, with their deeper topics.
-  const steps = list => ORDER ? chips(list) : BRANCHES.filter(b => list.some(t => t.branch === b.id)).map(b => [el('h3', { class: 'part', html: icon(b.icon) + b.name }), chips(topics.filter(t => t.branch === b.id))]).flat();
-  const deeper = topics.filter(t => !t.stage);
-  main.className = 'path';
-  main.replaceChildren(
-    el('div', { class: 'intro' },
-      el('h1', { tabindex: '-1' }, MAP.title),
-      el('p', {}, MAP.intro),
-      MAP.others.map(m => el('p', {}, m.line + ' ', el('a', { href: m.href + '#/path' }, m.name), '.')),
-      el('ol', { class: 'how' }, [['eye', 'Look', 'Start with the visual. Take one step at a time, and guess what comes next.'], ['book-open', 'Read', 'Take your time. The sources at the end are only for when you want more.'], ['hammer', 'Build or break', 'Do the task. This is where it sticks.'], ['circle-help', 'Explain', 'Answer without looking. If you can’t explain it, it isn’t yours yet.']]
-        .map(([i, a, c]) => el('li', { html: `${icon(i)}<b>${a}</b><span>${c}</span>` })))),
-    ...STAGES.map((s, i) => {
-      const list = core.filter(t => t.stage === i + 1), done = list.filter(t => level(t.id) === 2).length;
-      return el('section', { class: 'stagecard' },
-        el('div', {}, el('small', {}, `Stage ${i + 1}, ${done} of ${list.length} done`), el('h2', {}, s.name), el('p', {}, s.goal), el('div', { class: 'meter', 'aria-hidden': 'true' }, el('b', { style: `width:${done / list.length * 100}%` })), steps(list)),
-        el('div', { class: 'project' }, el('h3', {}, `${MAP.project}, round ${i + 1}`), el('dl', {}, [['Build', s.build], ['Break', s.break], ['Prove', s.prove]].map(([k, v]) => [el('dt', {}, k), el('dd', { html: inline(v) })]).flat())));
+function lessonPage(t, start) {
+  if (room) return room(main, t, core, level, setLevel);
+  const b = branchOf[t.branch], line = t.stage ? core : topics.filter(x => x.branch === t.branch && !x.stage), after = line[line.indexOf(t) + 1] || (!t.stage && nextUp()) || null;
+  const part = (kind, title, sign, body, chapter = 'Do') => ({ kind, title, sign, body, chapter });
+  const words = text => () => el('div', { html: prose(text) });
+  const pages = [...pagesOf(t),
+    part('read bot', 'What AI gets wrong', 'bot', words(t.ai), 'Play'),
+    part('read', 'Build it or break it', 'hammer', words(t.do)),
+    part('check', 'Check yourself', 'circle-help', () => {
+      const answer = el('div', { class: 'answer', hidden: true, html: prose(t.a) });
+      const show = el('button', { class: 'pill main', disabled: true, onclick: () => { answer.hidden = false; show.hidden = said.hidden = true; } }, 'Compare with the answer');
+      const said = el('button', { class: 'pill quiet', onclick: () => { show.disabled = false; show.click(); } }, 'I said it out loud');
+      const guess = el('textarea', { rows: 3, placeholder: 'Your answer, in your own words', 'aria-label': 'Your answer', oninput: () => { show.disabled = guess.value.trim().length < 12; } });
+      return el('div', {}, el('div', { class: 'ask', html: prose(t.q) }), guess, el('div', { class: 'tools' }, show, said), answer);
     }),
-    ORDER ? el('section', { class: 'stagecard deeper' }, el('div', {}, el('h2', {}, 'Go deeper'), el('p', {}, 'Not needed for the first round. Come back when a project makes you curious.'), chips(deeper))) : '');
+    part('finish', 'You’ve got it when', 'target', () => {
+      const status = el('div', { class: 'status', role: 'group', 'aria-label': 'Your progress' });
+      const paint = () => status.replaceChildren(...LEVELS.map((name, i) => el('button', { 'aria-pressed': String(level(t.id) === i), onclick: () => { if (setLevel(t.id, i) && i === 2) { status.classList.remove('party'); void status.offsetWidth; status.classList.add('party'); toast(nextUp() ? 'Nice. This one now glows on your map.' : 'That was the last core lesson. The whole map glows.'); } paint(); } }, name)));
+      paint();
+      const near = LINKS.filter(l => l.includes(t.id)).map(l => byId[l.find(id => id !== t.id)]);
+      return el('div', {}, el('div', { html: prose(t.got) }), el('h3', {}, 'How well do you know it?'), status,
+        near.length > 0 && [el('h3', {}, 'Connected lessons'), el('p', { class: 'near' }, near.map(x => el('a', { class: 'pill', href: '#/t/' + x.id, style: `--h:${branchOf[x.branch].hue}` }, el('i'), x.title)))],
+        el('details', { class: 'refs' }, el('summary', {}, 'Sources, if you want more', el('span', { html: icon('chevron-down') })), t.refs.map(r => el('p', {}, el('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.label), ' ', el('small', {}, new URL(r.url).hostname.replace('www.', ''))))));
+    })];
+  let at = Math.max(0, Math.min(pages.length - 1, (start || 1) - 1)), page;
+  const dots = pages.map((p, i) => el('button', { title: p.title, 'aria-label': `Page ${i + 1}: ${p.title}`, onclick: () => go(i) }));
+  const bar = el('div', { class: 'bar', role: 'group', 'aria-label': 'Pages' }, [...new Set(pages.map(p => p.chapter))].map(name => {
+    const mine = dots.filter((_, i) => pages[i].chapter === name);
+    return el('div', { style: `flex:${mine.length + 1}` }, el('button', { class: 'tab', onclick: () => mine[0].click() }, name), el('div', {}, mine));
+  }));
+  const place = el('span'), card = el('div', { class: 'leaf' });
+  const back = el('button', { class: 'round', 'aria-label': 'Previous page', html: icon('arrow-left'), onclick: () => go(at - 1) });
+  const on = el('button', { class: 'pill main', onclick: () => step(1) });
+  const name = () => { on.innerHTML = page.left() ? 'Show the next step' + icon('plus') : at < pages.length - 1 ? 'Continue' + icon('arrow-right') : after ? `<span>Next: ${named(after)}</span>` + icon('arrow-right') : 'Back to the map'; };
+  const go = (i, focus = true) => {
+    if (i < 0 || i >= pages.length) return;
+    card.dataset.way = i < at ? 'back' : 'on';
+    at = i;
+    page = open(pages[at]);
+    card.replaceChildren(page.box);
+    history.replaceState(null, '', `#/t/${t.id}${at ? '/' + (at + 1) : ''}`);
+    bar.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === pages[at].chapter)));
+    dots.forEach((x, j) => { x.className = j < at ? 'past' : ''; if (j === at) x.setAttribute('aria-current', 'step'); else x.removeAttribute('aria-current'); });
+    place.textContent = `${at + 1} of ${pages.length}`;
+    back.disabled = !at;
+    name();
+    if (at > 1 && !level(t.id)) setLevel(t.id, 1);
+    scrollTo(0, 0);
+    if (focus) page.box.querySelector('h2').focus({ preventScroll: true });
+  };
+  const step = way => {
+    if (way < 0) return go(at - 1);
+    if (page.next()) return name();
+    if (at < pages.length - 1) go(at + 1); else location.hash = after ? '#/t/' + after.id : overview ? '#/map' : '#/';
+  };
+  turn = step;
+  main.className = 'lesson';
+  main.style.setProperty('--h', b.hue);
+  main.replaceChildren(
+    el('header', {}, el('a', { class: 'round', href: overview ? '#/map' : '#/', 'aria-label': 'Close and go back to the map', html: icon('x') }), bar, place),
+    el('p', { class: 'crumb' }, el('i', { html: icon(b.icon) }), el('b', {}, named(t))),
+    el('h1', { class: 'sr' }, t.title), card, el('footer', {}, back, on));
+  go(at, false);
 }
+// A link to another lesson shows a small preview first, so you don't lose your page.
+const peek = el('aside', { class: 'peek float', popover: 'auto' });
+document.body.append(peek);
+main.addEventListener('click', e => {
+  const link = e.target.closest('.page:not(.finish) a[href^="#/t/"]'), x = link && byId[link.hash.split('/')[2]];
+  if (!x || e.metaKey || e.ctrlKey) return;
+  e.preventDefault();
+  peek.replaceChildren(el('small', {}, `${branchOf[x.branch].name}, ${LEVELS[level(x.id)].toLowerCase()}`), el('b', {}, named(x)), el('p', { html: inline(x.what.split('\n')[0]) }), el('a', { class: 'pill main', href: '#/t/' + x.id, html: 'Open lesson' + icon('arrow-right') }));
+  peek.showPopover();
+  const at = link.getBoundingClientRect(), size = peek.getBoundingClientRect();
+  peek.style.left = Math.max(12, Math.min(innerWidth - size.width - 12, at.left)) + 'px';
+  peek.style.top = (at.bottom + size.height + 12 < innerHeight ? at.bottom + 8 : Math.max(12, at.top - size.height - 8)) + 'px';
+});
+document.addEventListener('keydown', e => {
+  if (!main.matches('.lesson') || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select')) return;
+  if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1);
+});
 
 // ---------- search ----------
 const box = $('#search'), results = $('#results');
@@ -261,24 +213,24 @@ function importProgress(text) {
 // ---------- routing ----------
 function route() {
   if (!core) return;
-  const [, page, arg] = location.hash.split('/');
+  const [, page, arg, at] = location.hash.split('/');
   if (page === 'import') { importProgress(arg || ''); return location.replace('#/'); }
   const topic = page === 't' && Object.hasOwn(byId, arg) ? byId[arg] : null;
   if (page === 't' && !topic) { toast('That topic doesn’t exist.'); return location.replace('#/'); }
-  if (topic) lessonPage(topic);
-  else if (page === 'path') pathPage();
+  if (topic) lessonPage(topic, +at);
+  else if (page === 'list' || page === 'path') listPage();
   else if (overview && page !== 'map') overview(main, core, level, nextUp(), arg);
   else mapPage();
   document.title = topic ? `${topic.title} · ${MAP.name}` : MAP.name;
-  document.querySelectorAll('.top nav a').forEach(a => { if (a.getAttribute('href') === (page === 'path' ? '#/path' : topic ? '' : overview && page === 'map' ? '#/map' : '#/')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.querySelectorAll('.top nav a').forEach(a => { if (a.getAttribute('href') === (topic ? '' : main.matches('.list') ? '#/list' : overview && main.matches('.graph') ? '#/map' : '#/')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
-addEventListener('hashchange', () => { route(); box.value = ''; if (!main.classList.contains('map')) { scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } });
-let wasWide = isWide(), lastWidth = innerWidth;
-addEventListener('resize', () => {
-  if (!main.classList.contains('map') || innerWidth === lastWidth) return;
-  if (wasWide !== isWide()) Object.assign(view, { zoom: null, closed: null, y: null });
-  wasWide = isWide(); lastWidth = innerWidth;
+addEventListener('hashchange', () => {
+  peek.hidePopover();
+  if (main.matches('.list')) view.y = scrollY;
   route();
+  box.value = '';
+  scrollTo(0, main.matches('.list') ? view.y : 0);
+  main.querySelector('h1')?.focus({ preventScroll: true });
 });
 
 try {
@@ -293,6 +245,7 @@ try {
   }));
   topics = files.flat();
   byId = Object.fromEntries(topics.map(t => [t.id, t]));
+  LINKS = [...new Set(topics.flatMap(t => [...JSON.stringify(t).matchAll(/\[\[(\w+)/g)].map(m => m[1]).filter(id => id !== t.id && byId[id]).map(id => [t.id, id].sort().join())))].map(s => s.split(','));
   core = ORDER ? ORDER.map(id => byId[id]) : topics.filter(t => t.stage);
   route();
 } catch (e) {

@@ -26,6 +26,10 @@ M box 58,4 40x92 Memory chips
 > b plain; y show hot :: It gets a different place, with the game's own data. Each process has its own translation table.
 > b bad "read the balance?" :: Could the game read your balance? It would need an address that leads there, and its table has none.
 > b hide; B bad "Game crashed"; y hide :: The game crashes. Its process ends and its memory is freed. Your app keeps running.
+quiz: Your app and a game both use address 5000. What happens?
+- They overwrite each other's data. :: Each process has its own table, so the same number leads to two different places.
+* Nothing. They are two different places. :: The processor translates each app's addresses separately. The number only means something inside one process.
+- The system stops the second app. :: There's nothing to stop. Both are allowed to use that number.
 part: The second wall: identity
 Memory isn't the only thing worth protecting. Files live on a disk that all apps share. So the system needs to know **who** is asking.
 - **Android** gives every app its own user number when it's installed, for example `10234`. Your private folder belongs to that number, and nobody else may open it. A second set of rules, called SELinux, still holds if the file permissions are set wrongly.
@@ -47,6 +51,10 @@ K icon:shield 70,58 24x36 Kernel
 > g bad "refused"; K hot :: The kernel compares identities. The file belongs to your app's number, so the answer is no.
 > g plain "its code"; K plain; s 34,48 hot :: Now the advertising library in your own app asks.
 > s bad; t bad :: Nothing stops it. It runs in your process, with your identity. To the kernel, it's you.
+quiz: You add an advertising library to your app. Whose files can it read?
+- Only its own. :: The wall is around the app, not around each library inside it.
+- Every app's on the phone. :: It's locked in your sandbox like the rest of your code.
+* Everything your app can read. :: It runs in your process with your identity, so the kernel sees no difference.
 part: Getting something from outside
 Say you want to scan a QR code. Your process can't touch the camera. This happens instead:
 1. Your app sends a message to a system process that owns the camera.
@@ -145,6 +153,10 @@ D box 56,42 42x26 Disk
 > a 8,81 dim; C bad "code stopped"; T hide :: Time is up. The app stays in memory, but it's frozen in the middle of whatever it was doing.
 > a plain hide; S bad "Removed" :: Another app needs memory. Yours is removed, and no code of yours runs, so nothing can tell you.
 > d hot :: What you saved on the way down is still on the disk. Everything else is gone.
+quiz: The user is typing a note. When do you save it?
+* While your code still runs: on a change, or when the app leaves the foreground. :: That's the last moment you can be sure of. Later ones may never come.
+- When the app is closed. :: A suspended app can't run code, so usually nothing tells you about the end.
+- When the user opens the app again. :: By then the process may be gone, and the note with it.
 part: Same steps, different names
 Each toolkit has its own words for these steps. Flutter, for example, gives you one list for all systems:
 - `resumed`: visible, and it has the user's attention.
@@ -160,6 +172,10 @@ That leaves two good moments to save:
 1. **When something changes.** Real data, such as a new contact, goes to the disk right away.
 2. **On the way down.** Drafts and positions are saved when the app leaves the foreground: `sceneWillResignActive` or `sceneDidEnterBackground` on iOS, `onStop` on Android. Android's guide advises against saving in `onPause`, because that moment is too short.
 One more job belongs here. When your app goes to the background, iOS takes a picture of the screen and shows it in the app switcher. Hide anything secret before that.
+quiz: Your app is suspended, and the system needs its memory. What does your app notice?
+- It gets a last callback to save. :: Suspended means that no code runs, not even a callback.
+* Nothing at all. :: The memory is simply taken back. That's why you saved on the way down.
+- It gets a few extra seconds. :: Those came earlier, right after it left the screen.
 part: The way back up
 Coming back from suspended is fast, because everything is still in memory. That's also the danger. Your app wakes up and believes that no time has passed.
 But the phone may have been in a pocket for a day. The balance on the screen is old, the connection is dead, the login may have expired, and the user may have withdrawn a permission. So treat "back in the foreground" as an event of its own: check the clock, load fresh data, and look at your permissions again.
@@ -272,6 +288,10 @@ u icon:user 2,65 44x33 user
 > u hot "comes back"; P plain "A new process" :: The user returns. The system starts a new process and opens the same screen. It's empty.
 > f show good; b hot :: The system hands the package to the new screen, and the amount is back in its field.
 > m show good; K hot; b plain :: The list was never in the package. It's loaded from the database again.
+quiz: The system ended your process, and the user comes back. What do they expect?
+- The start screen, like a fresh launch. :: That's right after a swipe. Here they never left, as far as they know.
+- A message that the app was closed. :: They didn't close it. It would only confuse them.
+* The same screen, the same scroll position and the half-typed draft. :: For them, nothing happened. Rebuilding that illusion is your job.
 part: Three kinds of state, three homes
 So you have to sort your state. Ask one question about each piece: **what would the user lose?**
 1. **Their work on this screen.** A typed amount, the selected tab, how far they scrolled. It's small, and it belongs to the screen. Home: the saved state.
@@ -293,6 +313,10 @@ p fill 28,79 44x12 package: 500
 > P plain "New process"; S show; m show bad "store: empty" :: The new process has a new store, and it's empty.
 > f show good; p hot :: Only the package was outside. That's why it can fill the field again.
 
+quiz: Where does a payment belong?
+- In the small saved bundle of the screen. :: That bundle is dropped when the user swipes the app away.
+* In the database. :: It belongs to the user, not to the screen, so it must survive both a kill and a swipe.
+- In a variable, because it loads fast. :: Whatever is only in memory disappears with the process.
 part: Keep the package small
 On Android, the package has to fit through a channel that carries at most 1 MB for all calls at once. Put a photo in there and the app crashes while the user is leaving.
 The rule is: **save the key, not the thing**. Don't save the payment. Save its number, and load the payment from the database when the screen opens. A package with an id, a scroll position and a few texts is far below any limit.
@@ -380,9 +404,17 @@ c icon:search 4,54 30x34 Collector
 > c hot; s hot; l bad; S bad :: The collector starts at the session, follows the listener and reaches the screen. So the screen stays, with 12 MB of pictures.
 > l hide; s plain; c plain; S dim :: Now with the listener removed when the screen closes. Nothing leads to the screen.
 > c good; S hide; r hide; p hide :: The collector can't reach it, so everything in it is freed. One line of cleanup made the difference.
+quiz: You closed a screen, but a timer still points to it. What stays in memory?
+- Only the timer. :: The timer leads to the screen, and the screen leads to everything it holds.
+- Nothing, the collector takes it. :: The collector only takes what nobody can reach.
+* The whole screen, with its pictures. :: One forgotten pointer keeps everything behind it alive. That's a leak.
 part: Reading the graph
 A healthy memory graph looks like a saw. It climbs while garbage piles up and drops when the collector runs. High peaks alone mean little.
 Look at the **low points**, right after a collection. If each one is higher than the one before while you repeat the same action, something is being kept. Then take a **heap snapshot**, a list of all living objects, and search for your screen's class. The tool shows the **retaining path**: the chain from a root to your object. The link that shouldn't be there is your bug.
+quiz: Memory climbs while you use a screen. Which sign points to a leak?
+* The low points keep rising, even after a forced collection. :: What stays after a collection is still held by something.
+- The peaks are high. :: Peaks are often garbage that waits for the collector.
+- The graph goes up and down. :: That's normal. Objects come, and the collector takes them.
 part: A worked example
 A wallet's payment screen uses 12 MB for pictures and listens to the session. A cashier opens it 40 times a day and never restarts the app.
 With the leak, 40 copies stay alive: 40 × 12 = 480 MB. On a phone that ends the app at, say, 400 MB, it dies after about 33 payments. The fix is in the screen:
@@ -435,6 +467,10 @@ part: Three kinds of work
 **The user notices it.** Music, a route, a call. Android has the **foreground service**: your process keeps running and must show a notification. You declare its type, such as media playback or location. iOS has **background modes** for a short list of purposes. Both stores check whether you really need them. On Android 15 and later, a service of the data sync type gets a total of six hours in 24 hours. This applies to apps that target Android 15 or higher.
 **It must happen, but not now.** Upload a receipt, sync the contacts. Use **WorkManager** on Android and **BGTaskScheduler** on iOS. You add **constraints**, conditions such as "has a network" or "is charging". WorkManager stores the job on disk, so it survives the end of your process and a restart of the phone.
 **It's almost done.** The user pressed Send and then the home button. On iOS, you call `beginBackgroundTask` to get a little more time, and you must report when you've finished. For a big file, use a background URL session, where the system does the transfer for you.
+quiz: An upload must finish, but nobody is waiting for it. What do you use?
+- A visible foreground service. :: That's for work the user watches, such as music or navigation.
+* A scheduled job with conditions. :: You say what it needs, such as Wi-Fi, and the system picks a good moment.
+- A timer in the background. :: Your code doesn't run there, so the timer doesn't either.
 part: What "scheduled" really means
 A scheduled job has an **earliest** moment, not an exact one. On Android, periodic work can't repeat more often than every 15 minutes. If the phone lies still and unplugged, it enters **Doze**: jobs wait for a **maintenance window**, a short time when all waiting apps may work. The longer the phone sleeps, the further apart these windows are.
 iOS says even less. You give an earliest date, and the system decides from things like battery and how often the person uses your app. If they swipe your app away in the app switcher, it won't be started for background tasks until they open it again.
@@ -457,6 +493,10 @@ t text 2,80 60x11 time goes this way
 part: Cut off halfway
 A job can be stopped at any point: the network goes, time runs out, the phone switches off. The system will then start it again **from the beginning**.
 So a job must be **idempotent**: running it twice has the same result as running it once. Give each upload its own ID and let the server ignore an ID it already knows. Save progress after each item.
+quiz: The system stops your sync halfway. What makes that harmless?
+- A longer time limit. :: You don't set it. The system does.
+- Asking the user to keep the app open. :: That moves your problem to the user.
+* The job can safely run again from the start. :: Every job can be cut off, so running it twice must do no damage.
 part: A worked example
 The wallet must upload receipts that were saved offline. Nobody is waiting, and it needs a network. On Android:
 ``` Kotlin

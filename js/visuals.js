@@ -1,81 +1,59 @@
 // The visual lesson types: films, message sequences, architecture diagrams, bars, decision trees and spot-the-bug.
-// Films, and every diagram on a page with data-stories, are picture stories: all steps on the page at once, numbered, each beside its explanation.
-import { el, icon, inline, calm } from './dom.js';
+// Films and diagrams are picture stories: all steps on the page at once, numbered, each beside its explanation.
+import { el, icon, inline } from './dom.js';
 import { sims as shared } from './sims.js';
 import { sims as mobile } from './sims-mobile.js';
 
 export const sims = { ...shared, ...mobile };
 
+// quiz: a question, wrong answers with "-", the right one with "*", each with its reason.
+function quiz(box, { question, options }) {
+  const why = el('p', { class: 'why', role: 'status' });
+  box.append(el('h3', {}, question), el('div', { class: 'answers' }, options.map(o => el('button', { onclick: e => {
+    e.currentTarget.className = o.right ? 'yes' : 'no';
+    why.className = 'why ' + (o.right ? 'yes' : 'no');
+    why.innerHTML = `<b>${o.right ? 'Right.' : 'Not quite.'}</b> ${inline(o.why)}`;
+    if (o.right) box.querySelectorAll('.answers button').forEach(b => { b.disabled = true; });
+  }, html: inline(o.text) }))), why);
+}
+
 export function render(visual) {
   const box = el('section', { class: 'visual ' + visual.type });
   if (visual.type === 'sim') sims[visual.name](box);
-  else ({ film, bars, decide, spot, ...(document.body.dataset.stories ? { seq: story, arch: story } : { seq, arch }) })[visual.type](box, visual);
+  else ({ film, seq: story, arch: story, bars, decide, spot, quiz })[visual.type](box, visual);
   return box;
 }
 
-// Back / play / next, shared by both diagram types. show(i) draws step i.
-function player(box, steps, title, show) {
-  let at = 0, timer;
-  const count = el('span', { class: 'count' });
-  const head = el('strong'), text = el('p');
-  const go = i => {
-    at = Math.max(0, Math.min(steps.length - 1, i));
-    show(at);
-    head.innerHTML = inline(title(steps[at]));
-    text.innerHTML = inline(steps[at].caption);
-    count.textContent = `${at + 1} of ${steps.length}`;
-    back.disabled = at === 0;
-    next.disabled = at === steps.length - 1;
-  };
-  const stop = () => { clearTimeout(timer); timer = null; caption.ariaLive = 'polite'; play.innerHTML = icon('play') + 'Play'; };
-  // Long captions stay longer.
-  const wait = () => { timer = setTimeout(() => { if (!box.isConnected || at === steps.length - 1) return stop(); go(at + 1); wait(); }, 1600 + steps[at].caption.split(' ').length * 260); };
-  const start = () => {
-    if (at === steps.length - 1) go(0);
-    play.innerHTML = icon('pause') + 'Pause';
-    caption.ariaLive = 'off';
-    wait();
-  };
-  const back = el('button', { class: 'round', 'aria-label': 'Previous step', html: icon('chevron-left'), onclick: () => { stop(); go(at - 1); } });
-  const next = el('button', { class: 'round main', 'aria-label': 'Next step', html: icon('chevron-right'), onclick: () => { stop(); go(at + 1); } });
-  const play = el('button', { class: 'pill', onclick: () => timer ? stop() : start() });
-  const caption = el('div', { class: 'caption' }, head, text);
-  box.prepend(el('div', { class: 'player' }, caption,
-    el('div', { class: 'controls' }, back, play, count, next)));
-  stop();
-  return go;
-}
+export const scene = (film, i) => picture(film.items, film.scenes[i].state);
 
 const TONES = { hot: 'Look here', good: 'Works', bad: 'Goes wrong' };
 
-function film(box, { title, items, scenes }) {
+// A film: one big moving stage, its caption, and below it a strip with every step so far. Tap a step to go back to it.
+function film(box, { items, scenes }) {
   const used = Object.keys(TONES).filter(tone => scenes.some(s => items.some(n => !s.state[n.key].hidden && s.state[n.key].tone === tone)));
-  box.append(el('h3', {}, title),
-    el('p', { class: 'legend' }, used.map(tone => el('span', { class: tone }, TONES[tone]))),
-    el('ol', { class: 'panels' }, scenes.map((s, i) => el('li', {}, el('p', { html: inline(s.caption) }), picture(items, s.state, scenes[i - 1]?.state)))));
+  const actors = items.map(() => el('div')), line = el('p', { class: 'line', 'aria-live': 'polite' });
+  let seen = 0;
+  const strip = scenes.map((_, i) => el('button', { 'aria-label': `Step ${i + 1}`, disabled: i > 0, onclick: () => go(i) }, picture(items, scenes[i].state), el('i', {}, String(i + 1))));
+  const go = i => {
+    seen = Math.max(seen, i);
+    items.forEach((n, j) => {
+      const s = scenes[i].state[n.key];
+      actors[j].className = `actor ${n.shape} ${s.tone}${s.hidden ? ' gone' : ''}`;
+      actors[j].style.cssText = place(s);
+      actors[j].innerHTML = (n.icon ? icon(n.icon) : '') + `<span>${inline(s.label)}</span>`;
+    });
+    line.innerHTML = `<b>${i + 1}</b><span>${inline(scenes[i].caption)}</span>`;
+    strip.forEach((b, j) => { b.disabled = j > seen; b.setAttribute('aria-pressed', String(j === i)); });
+  };
+  box.append(line, el('div', { class: 'screen big', 'aria-hidden': 'true' }, actors), el('div', { class: 'strip' }, strip),
+    el('p', { class: 'legend' }, used.map(tone => el('span', { class: tone }, TONES[tone]))));
+  box.more = { left: () => scenes.length - 1 - seen, next: () => seen < scenes.length - 1 && (go(seen + 1), true) };
+  go(0);
 }
 
-// One scene. Whatever moved since the scene before leaves an outline and an arrow.
-function picture(items, state, before) {
-  const seen = items.filter(n => !state[n.key].hidden), boxes = seen.filter(n => n.shape === 'box'), rest = seen.filter(n => n.shape !== 'box');
-  const place = s => `left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%`;
-  const draw = n => {
-    const s = state[n.key];
-    return el('div', { class: `actor ${n.shape} ${s.tone}`, style: place(s), html: (n.icon ? icon(n.icon) : '') + `<span>${inline(s.label)}</span>` });
-  };
-  const moved = rest.map(n => [before?.[n.key], state[n.key], n]).filter(([a, b]) => a && !a.hidden && (a.x !== b.x || a.y !== b.y));
-  const arrows = moved.map(([a, b]) => {
-    // The stage is 3 by 2, so one step sideways is 1.5 steps down.
-    const x = s => (s.x + s.w / 2) * 1.5, y = s => s.y + s.h / 2, dx = x(b) - x(a), dy = y(b) - y(a);
-    const cut = s => Math.min(dx ? s.w * .75 / Math.abs(dx) : 1, dy ? s.h / 2 / Math.abs(dy) : 1), from = cut(a), to = 1 - cut(b);
-    // An arrow in a gap this small is only a blot.
-    return (to - from) * Math.hypot(dx, dy) > 6 ? `<path d="M${x(a) + dx * from} ${y(a) + dy * from}L${x(a) + dx * to} ${y(a) + dy * to}" marker-end="url(#moved)"/>` : '';
-  }).join('');
-  return el('div', { class: 'screen', 'aria-hidden': 'true' }, boxes.map(draw),
-    moved.map(([a, , n]) => el('div', { class: `actor ${n.shape} ghost`, style: place(a) })),
-    el('div', { class: 'moves', html: arrows && `<svg viewBox="0 0 150 100"><defs><marker id="moved" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>${arrows}</svg>` }),
-    rest.map(draw));
-}
+const place = s => `left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%`;
+const picture = (items, state) => el('div', { class: 'screen', 'aria-hidden': 'true' }, items.filter(n => !state[n.key].hidden)
+  .map(n => el('div', { class: `actor ${n.shape} ${state[n.key].tone}`, style: place(state[n.key]), html: (n.icon ? icon(n.icon) : '') + `<span>${inline(state[n.key].label)}</span>` })));
 
 // A diagram as a numbered list: who, does what, to whom, and why it matters.
 function story(box, { type, nodes, steps }) {
@@ -90,29 +68,6 @@ function story(box, { type, nodes, steps }) {
 }
 
 const names = nodes => Object.fromEntries(nodes.map(n => [n.key, n]));
-
-function seq(box, { nodes, steps }) {
-  const n = nodes.length, col = Object.fromEntries(nodes.map((a, i) => [a.key, i]));
-  const rows = steps.map(s => {
-    const a = col[s.from], b = col[s.to], kind = (s.bad ? ' bad' : '') + (s.lost ? ' lost' : '');
-    if (s.kind === 'note') {
-      const from = Math.max(1, a), to = Math.min(n + 1, a + 3);
-      const place = a === 0 ? 'start' : a === n - 1 ? 'end' : 'center';
-      return el('li', { class: 'row note' + kind }, el('span', { style: `grid-column:${from}/${to};justify-self:${place}`, html: inline(s.label) }));
-    }
-    const lo = Math.min(a, b), span = Math.abs(a - b);
-    return el('li', { class: `row msg ${b > a ? 'right' : 'left'}${kind}` },
-      el('span', { style: `margin-left:${(lo + .5) / n * 100}%;width:${span / n * 100}%` }, el('em', { html: inline(s.label) }), el('i')));
-  });
-  const list = el('ol', { class: 'rows', style: `--n:${n}` }, rows);
-  box.append(
-    el('div', { class: 'heads', style: `--n:${n}` }, nodes.map(a => el('div', { html: icon(a.icon) + `<span>${a.name}</span>` }))),
-    el('div', { class: 'lanes' }, el('div', { class: 'lines', style: `--n:${n}` }, nodes.map(() => el('b'))), list));
-  const byKey = names(nodes);
-  player(box, steps,
-    s => s.kind === 'note' ? byKey[s.from].name : `${byKey[s.from].name} → ${byKey[s.to].name}${s.lost ? ' (lost)' : ''}`,
-    i => rows.forEach((r, j) => { r.classList.toggle('shown', j <= i); r.classList.toggle('now', j === i); r.ariaHidden = j > i; }))(0);
-}
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -148,7 +103,7 @@ const head = (id, cls) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY=
 function overview(box, { nodes, steps }) {
   const { stage, svg, cards, path } = board(nodes), roads = {};
   steps.forEach((s, i) => {
-    if (s.kind !== 'msg' || s.from === s.to) return (s.keys || [s.from]).forEach(k => cards[k].append(el('i', { class: 'num' }, String(i + 1))));
+    if (s.kind !== 'msg' || s.from === s.to) return (s.keys || [s.from]).forEach(k => { const num = cards[k].querySelector('.num'); num ? num.append(` · ${i + 1}`) : cards[k].append(el('i', { class: 'num' }, String(i + 1))); });
     const road = roads[[s.from, s.to].sort()] ??= { first: s, steps: [], num: el('i', { class: 'num' }) };
     road.steps.push(s);
     road.num.append((road.steps.length > 1 ? ' · ' : '') + (i + 1));
@@ -167,7 +122,7 @@ function overview(box, { nodes, steps }) {
       return `<path class="now${bad ? ' bad' : ''}" d="${path(r.first)}" marker-end="${tip}" ${back ? `marker-start="${tip}"` : ''}/>`;
     }).join('');
     // A number sits above the middle of a level line and on the middle of an upright one. Slanting lines may cross, so theirs sits nearer to the start.
-    const taken = [];
+    const at = stage.getBoundingClientRect(), taken = [...stage.querySelectorAll('.node .num')].map(n => n.getBoundingClientRect()).map(r => ({ x: r.x + r.width / 2 - at.x, y: r.y + r.height / 2 - at.y }));
     svg.querySelectorAll(':scope > path').forEach((line, i) => {
       const long = line.getTotalLength(), a = line.getPointAtLength(0), b = line.getPointAtLength(long);
       const level = Math.abs(a.y - b.y) < 8, upright = Math.abs(a.x - b.x) < 8;
@@ -177,44 +132,6 @@ function overview(box, { nodes, steps }) {
       all[i].num.style.cssText = `left:${spot.x}px;top:${spot.y}px`;
     });
   }).observe(stage);
-}
-
-function arch(box, { nodes, steps }) {
-  const byKey = names(nodes), late = new Set(steps.flatMap(s => s.keys || []));
-  const { stage, svg, cards, path } = board(nodes);
-  box.append(stage);
-  let at = 0;
-
-  const draw = moving => {
-    const { width, height } = stage.getBoundingClientRect();
-    if (!width) return;
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    const line = (s, now) => s.kind !== 'msg' || s.from === s.to ? '' :
-      `<path class="${now ? 'now' : ''}${s.bad ? ' bad' : ''}" d="${path(s)}" ${now ? `marker-end="url(#head${s.bad ? '-bad' : ''})"` : ''}/>`;
-    const s = steps[at];
-    svg.innerHTML = `<defs>${head('head', 'tip')}${head('head-bad', 'tip bad')}</defs>` + steps.slice(0, at).map(x => line(x)).join('') + line(s, true);
-    if (moving && s.kind === 'msg' && s.from !== s.to && !calm()) {
-      svg.insertAdjacentHTML('beforeend', `<circle r="6" class="dot${s.bad ? ' bad' : ''}"><animateMotion dur=".9s" begin="indefinite" fill="freeze" path="${path(s)}"/></circle>`);
-      svg.querySelector('animateMotion').beginElement();
-    }
-  };
-
-  const go = player(box, steps,
-    s => s.kind === 'add' ? s.label : s.from === s.to ? `${byKey[s.from].name}: ${s.label}` : `${byKey[s.from].name} → ${byKey[s.to].name}: ${s.label}`,
-    i => {
-      at = i;
-      const shown = new Set(steps.slice(0, i + 1).flatMap(s => s.keys || []));
-      const s = steps[i], active = s.keys || [s.from, s.to];
-      for (const [k, card] of Object.entries(cards)) {
-        card.classList.toggle('hidden', late.has(k) && !shown.has(k));
-        card.classList.toggle('on', active.includes(k));
-        card.classList.toggle('bad', !!s.bad && k === s.to);
-      }
-      draw(true);
-    });
-  go(0);
-  const watcher = new ResizeObserver(() => draw(false));
-  watcher.observe(stage);
 }
 
 function bars(box, { caption, unit, scale, rows }) {

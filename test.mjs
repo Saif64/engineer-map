@@ -154,6 +154,7 @@ for (const t of topics) {
       }
     }
     if (v.type === 'bars') assert(v.rows.every(r => r.value > 0 && r.note), `${t.id}: bars`);
+    if (v.type === 'quiz') assert(v.question && v.options.length > 2 && v.options.every(o => o.text && o.why) && v.options.filter(o => o.right).length === 1, `${t.id}: quiz "${v.question}"`);
     if (v.type === 'spot') assert(v.explain && v.code.filter(c => c.bad).length === 1, `${t.id}: exactly one faulty line`);
     if (v.type === 'decide') {
       const reached = new Set(['1']);

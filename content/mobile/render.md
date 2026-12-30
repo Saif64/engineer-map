@@ -24,6 +24,10 @@ s chip 73,40 22x18 moves
 > b hide; c 8,66 bad "parse"; s bad "stands still" :: Now parsing starts, and it takes 900 ms. The thread can't do anything else until it ends.
 > a 6,19 show plain; b 24,19 show plain; Q bad :: The user taps, and a new frame is due. Both wait behind the parsing. The app looks frozen.
 > c 42,66 good "away"; a 8,66 hot; Q plain; s good "moves" :: If another thread or isolate does the parsing, the main thread is free, and the tap is handled at once.
+quiz: The main thread is busy with a big sum for one second. The user taps a button. What happens?
+* The tap waits in the queue. :: One thread handles touches and your work, one piece at a time.
+- The tap interrupts the sum. :: Nothing interrupts it. The loop takes the next piece only when this one is done.
+- Another thread answers the tap. :: Only the main thread handles touches.
 part: How long is too long
 - **More than one frame**, about 16 ms on a 60 Hz screen: an animation stutters.
 - **A few hundred milliseconds:** a tap feels ignored. Apple calls this a **hang**.
@@ -32,6 +36,10 @@ part: Waiting is free, working isn't
 There are two reasons why a function takes long, and they need different answers.
 **Waiting:** the network or the disk is busy, and your code has nothing to do. `await` is right here. It puts the rest of the function aside and gives the thread back to the loop. When the answer comes, the rest goes into the queue as a new item.
 **Working:** the processor calculates. Parsing, sorting, encrypting. `await` doesn't help, because somebody has to do the calculation, and `async` alone doesn't change who. You have to name another worker: `Isolate.run` in Dart, `Dispatchers.Default` with coroutines in Kotlin, a background queue or a task off the main actor in Swift.
+quiz: Which of these blocks the main thread?
+- Waiting for a file with `await`. :: While it waits, the thread goes back to the loop and is free.
+- Waiting for the server with `await`. :: Waiting costs the thread nothing.
+* Sorting 200,000 rows after the `await`. :: That's real work, and it runs on the main thread unless you move it.
 part: A worked example
 The wallet loads a year of payments. The answer is 5 MB of JSON.
 ``` Dart
@@ -90,6 +98,10 @@ One frame is a small production line:
 4. **Paint:** the drawing commands are recorded.
 5. **Raster:** the commands become pixels, mostly on the graphics chip, the **GPU**.
 In Flutter, steps 1 to 4 run on the UI thread and step 5 on the raster thread. Native Android has a similar split between its main thread and its RenderThread. The two can overlap: while one draws picture 7, the other prepares picture 8. So each of them has about one beat for its part.
+quiz: A 120 Hz screen asks for a new picture every…
+- 16.7 ms :: That's the beat of a 60 Hz screen.
+* 8.3 ms :: 1,000 ms divided by 120. Twice the beats, half the time.
+- 120 ms :: 120 is how often per second, not how long.
 part: Late is late
 The finished picture can only be shown on a beat. If you're done 1 ms after it, your picture waits for the next one. That's **jank**.
 In practice, systems keep a finished picture or two in reserve. This is called **buffering**. It hides a single small delay. If every frame is slightly too slow, the reserve shrinks a little each time until it's empty, and then one beat is missed. The reserve has a price: the screen follows the finger a bit later.
@@ -108,6 +120,10 @@ C box 68,46 30x14 Beat 3
 > y show bad :: Picture 3 takes 17 ms. It's ready a moment after the beat.
 > B plain; C hot; p bad "picture 2 again" :: The screen can't wait. It has nothing new, so it shows picture 2 again.
 > C plain; z show good; p plain "shows picture 3" :: Picture 3 appears one full beat late. Being late by 0.3 ms cost 16.7 ms.
+quiz: Your frame is ready 0.3 ms after the beat. What does the user see?
+- A picture that is 0.3 ms late. :: The screen doesn't take pictures between two beats.
+* The old picture for one more beat. :: Late is late. A little costs as much as a lot.
+- Half of the new picture. :: The screen shows a finished picture, or the old one again.
 part: Why the average lies
 Take 100 frames. 99 need 8 ms and one needs 100 ms. The average is 8.9 ms, which looks excellent. But everyone saw the one that stood still for six beats.
 So count **late frames**, or look at **percentiles**. "The 99th percentile is 24 ms" means that 99 of 100 frames took 24 ms or less, and one in a hundred took longer.
@@ -157,6 +173,10 @@ part: Two numbers, not one
 **Time to initial display** ends with the first frame. **Time to full display** ends when the user can do what they came for. Android's own measurement sees only the first. For the second, your app has to say "now", by calling `reportFullyDrawn()`.
 You need both. If you only improve the first, you're tempted to show an empty screen early. If you only watch the second, people stare at a logo and tap again.
 Android's quality reports call a cold start excessive when the first frame takes 5 seconds or longer. That's a limit for alarm, not a goal.
+quiz: An empty screen appears at once, then loads for three seconds. Is that a fast start?
+- Yes, the first frame was quick. :: That's only one of the two numbers.
+- Yes, if the loading animation is nice. :: The user still can't do anything.
+* No. It becomes useful only after three seconds. :: Measure both: the first frame, and the moment the screen is useful.
 part: Why starts grow
 Nobody plans a slow start. Each library says "call our `init` first", and each call looks small. Together they form a queue, and the first frame waits at its end.
 Sort every step with one question: **does the first screen need it?**
@@ -178,6 +198,10 @@ c fill 80,58 16x11 draw
 > a hide; b hide; u hide; c 30,58 good :: Now the first screen uses saved settings, and nothing else stands before it. Drawing moves to the front.
 > u 30,76 show good "first frame" :: The first frame appears much earlier.
 > a 48,58 show plain; b 75,58 show plain :: Libraries and fresh settings still load, after the frame. The amount of work is the same. Only the order changed.
+quiz: Your start waits 1.2 seconds for settings from the server. What is the better way?
+* Use the last saved settings, and fetch new ones for next time. :: The start no longer depends on a network that may be slow or missing.
+- Make the server faster. :: A bad connection would still hold up your start.
+- Show a splash screen for longer. :: It hides the wait and doesn't remove it.
 part: A worked example
 The wallet's chart (beside this text) adds up to 2,000 ms: 250 for the process, 300 for the runtime, 700 for libraries, 600 for settings from the network, and 150 to draw.
 Settings come from the saved copy now, which takes about 5 ms. Of the libraries, only crash reporting stays, at 80 ms. The rest moves behind the first frame:
@@ -255,11 +279,19 @@ c fill 54,60 38x14 shows 3
 > a hide; b 54,24; c 54,42; i plain; l hot :: It's gone, and the others move up. At the bottom, the list needs payment 4.
 > a 54,60 show good "shows 4" :: A recycling list takes the row that left and fills it with payment 4. No new row was created.
 > a plain; l plain; j plain; k plain; S good :: After 10,000 payments, there are still three rows. The length of the list no longer matters.
+quiz: A list has 10,000 rows, and ten fit on the screen. How many does a good list build?
+- All 10,000 :: That costs memory and time for rows that nobody sees.
+- Exactly one, again and again :: Ten are visible at the same time.
+* About ten and a few more :: Then it reuses them while you scroll.
 part: The three enemies
 **Expensive rows.** On a fast scroll, several rows must be built inside [[mframe|one frame]]. Formatting, parsing and searching don't belong there. Prepare them when the data arrives.
 **Unknown heights.** To jump to row 5,000 or to size the scroll bar, the list must know where rows are. If each height is known only after building, it has to guess or build. If all rows are equally high, say so. In Flutter, that's `itemExtent`.
 **Work that starts late.** If a picture loads only when its row appears, the user sees empty boxes, and a row that changes its size when the picture arrives makes the list jump. Reserve the space, and load a little ahead.
 The same applies to the data itself. Don't fetch 10,000 payments. Fetch 50, and get the next 50 before the user reaches the end. That's **paging**.
+quiz: Formatting the date takes 0.4 ms per row. Where should it happen?
+- In the row, each time it appears. :: Ten rows in one fast frame make 4 ms, for the same result each time.
+* Once, when the data arrives. :: The row then only places text that is ready.
+- In the row, but only on 60 Hz screens. :: The work is wasted there too.
 part: How the trick gets lost
 A list can only skip rows if it knows how much of it is visible. Put it inside another scrolling column, and it's told: "take as much height as you like". Flutter then reports an error about unbounded height.
 Many people silence it with `shrinkWrap: true`, which means "be as high as your content". To know that height, the list must lay out all its rows. The error is gone, and so is the benefit.
@@ -329,12 +361,20 @@ V chip 70,14 28x18 avatar on screen
 > V bad "48 MB avatar" :: The avatar shows only 120 × 120 pixels of detail. The rest of the memory is wasted.
 > b hide; D hot "120 wide" :: Now you tell the decoder how large the picture will be on the screen.
 > D plain; s show good; V good "looks the same" :: The bitmap has 58 KB. The bar is drawn too wide here, or you couldn't see it. The avatar looks the same.
+quiz: A 120 KB JPEG has 2000 × 1500 pixels. How much memory does it need on screen?
+- 120 KB :: That's its size on disk. To show it, the phone has to unpack it.
+- About 3 MB :: That would be one byte per pixel. It takes about four.
+* About 12 MB :: 3 million pixels at about 4 bytes each.
 part: How many pixels do you need?
 Designers work in **points** (iOS), **dp** (Android) or **logical pixels** (Flutter). A modern screen has several real pixels for each of them. That factor is the **device pixel ratio**, often 2 or 3.
 So: size in the design × pixel ratio = pixels to ask for. A picture 100 points wide on a ×3 screen needs 300 pixels. Fewer look blurry, and more are wasted.
 There are two places to ask:
 - **At the server.** Request a small version of the picture. This saves data, time and memory. It's the best way, if the server offers sizes.
 - **At the decoder.** The big file is there, but you unpack it smaller. Flutter has `cacheWidth`, Android has `inSampleSize`, and iOS can create thumbnails with ImageIO. This saves memory, not data.
+quiz: A profile picture is 40 points wide, and the screen has 3 pixels per point. Which size do you ask for?
+* 120 × 120 pixels :: 40 × 3. The screen can't show more than that.
+- 40 × 40 pixels :: It would look blurry, because the screen has three times as many.
+- The original, to be safe :: You'd pay for detail that the screen can't show.
 part: Two caches, two jobs
 Loading and decoding take time, so you keep results.
 The **memory cache** holds finished bitmaps. It's instant and expensive. Flutter's holds up to 1,000 pictures or about 100 MB by default, and drops the one that wasn't used for the longest time. Two photos at 48 MB fill it.
@@ -393,6 +433,10 @@ Before you record, make sure that you measure what users feel.
 **The build.** A debug build has extra checks, and in Flutter the Dart code is compiled while it runs. A release build is compiled ahead of time. **Profile mode** is a release build that still lets tools look inside. On Android, native apps can do the same with a build marked as profileable. On iOS, Xcode's Profile command uses a release build by default.
 **The device.** An emulator uses your computer's processor, and its graphics work differently. Use a real, cheap phone. If it's smooth there, it's smooth everywhere.
 **The steps.** Write down what you do: "open the list, scroll down for five seconds". Do the same each time. Repeat it, because a phone also has other work, and it slows itself down when it gets hot.
+quiz: Where do you measure whether scrolling is smooth?
+- In an emulator on your laptop. :: It borrows your laptop's processor, so it looks better than the truth.
+* On a slow, real phone with a release-like build. :: That's close to what people really have in their hands.
+- On your own phone with a debug build. :: Debug builds do extra checks, so the numbers are wrong.
 part: Reading from the outside in
 A trace has thousands of bars. Don't start with the details. Ask three questions in order:
 1. **When?** Find a late frame.
@@ -419,6 +463,10 @@ part: How much can a fix bring?
 Before you change anything, calculate the best case. If a part takes 1 ms of a 30 ms frame, then even removing it completely leaves 29 ms. If a part takes 19 ms, making it twice as fast saves 9.5.
 This is known as **Amdahl's law**: the gain is limited by the share that the part had at the start. So take the largest bar in the late frame.
 Then change **one thing** and measure again. With three changes at once, you don't know which one helped, and one may have made it worse.
+quiz: A function takes 1 ms of a 30 ms frame. You make it three times faster. What changes?
+- The frame takes 10 ms. :: Only that function got faster, not the other 29 ms.
+- The frame makes its beat again. :: It still needs more than 29 ms.
+* Almost nothing. :: You save about 0.7 ms. Look for the biggest part of the frame first.
 part: A worked example
 People say that the wallet's payment list "hangs". You write down the steps, take a cheap phone and record in profile mode. Of 300 frames, 24 are late.
 Your guess is the shadows on the cards. The trace says something else: drawing takes 5 ms, and your code takes 26. To see inside, you name your own sections:

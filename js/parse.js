@@ -1,6 +1,6 @@
 // Turns the lesson files in content/ into topic objects. Used by the page and by test.mjs.
-const KEY = /^(what|know|ai|do|q|a|got|ref|part|sim|seq|arch|bars|decide|spot|film|lab): ?(.*)$/;
-const VISUAL = new Set(['sim', 'seq', 'arch', 'bars', 'decide', 'spot', 'film', 'lab']);
+const KEY = /^(what|know|ai|do|q|a|got|ref|part|sim|seq|arch|bars|decide|spot|film|quiz|lab): ?(.*)$/;
+const VISUAL = new Set(['sim', 'seq', 'arch', 'bars', 'decide', 'spot', 'film', 'quiz', 'lab']);
 
 export function parse(text, branch) {
   const topics = [];
@@ -65,6 +65,7 @@ function readVisual({ type, head, lines }) {
     return { type, title: head, evidence: evidence.join('\n'), tasks, cases, controls };
   }
   if (type === 'film') return readFilm(head, lines);
+  if (type === 'quiz') return { type, question: head, options: lines.map(l => { const [text, why] = l.slice(2).split(' :: '); return { right: l[0] === '*', text, why }; }) };
   if (type === 'seq' || type === 'arch') return { type, nodes: head.split('; ').map(readNode), steps: lines.map(readStep) };
   if (type === 'bars') {
     const [caption, unit, scale] = head.split(' | ');
