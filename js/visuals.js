@@ -9,7 +9,7 @@ export const sims = { ...shared, ...mobile };
 // quiz: a question, wrong answers with "-", the right one with "*", each with its reason.
 function quiz(box, { question, options }) {
   const why = el('p', { class: 'why', role: 'status' });
-  box.append(el('h3', {}, question), el('div', { class: 'answers' }, options.map(o => el('button', { onclick: e => {
+  box.append(el('h3', { html: inline(question) }), el('div', { class: 'answers' }, options.map(o => el('button', { onclick: e => {
     e.currentTarget.className = o.right ? 'yes' : 'no';
     why.className = 'why ' + (o.right ? 'yes' : 'no');
     why.innerHTML = `<b>${o.right ? 'Right.' : 'Not quite.'}</b> ${inline(o.why)}`;
