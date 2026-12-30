@@ -62,7 +62,7 @@ export function graph(main, { name, hubs, lessons, links, goal, begin }) {
   nodes.forEach(n => { n.homeX = n.x; n.homeY = n.y; });
 
   // ---------- drawing ----------
-  const label = (n, most) => make('text', { class: 'label', y: n.r + 5 }, ...lines(n.title, most).map(s => { const t = make('tspan', { x: 0, dy: '1.12em' }); t.textContent = s; return t; }));
+  const label = (n, most) => make('text', { class: 'label', style: `--y:${n.r + 5}px` }, ...lines(n.title, most).map(s => { const t = make('tspan', { x: 0, dy: '1.12em' }); t.textContent = s; return t; }));
   const words = (cls, text) => { const t = make('text', { class: cls, dy: '.36em' }); t.textContent = text; return t; };
   const branchLine = n => make('path', { class: n.lesson ? 'twig' : 'limb', style: `--h:${n.hue}` });
   const tree = nodes.slice(1).map(n => ({ a: n.up, b: n, line: branchLine(n) }));
@@ -77,6 +77,8 @@ export function graph(main, { name, hubs, lessons, links, goal, begin }) {
   }
   const world = make('g', {}, ...edges.map(e => e.line), ...nodes.map(n => n.shape));
   const stage = make('svg', { class: 'web', role: 'group', 'aria-label': `${name}: the map as a graph` }, world);
+  const big = main.clientWidth < 700 ? 12.5 : main.clientWidth < 1200 ? 13.5 : 16;
+  stage.style.setProperty('--name', big + 'px');
   let birth = calm() || camera ? 1 : 0;
   // The way from the middle to the next lesson lights up.
   const way = new Set();
@@ -102,12 +104,38 @@ export function graph(main, { name, hubs, lessons, links, goal, begin }) {
     stage.classList.toggle('far', c.k < .72);
     stage.classList.toggle('tiny', c.k < .4 && main.clientWidth < 700);
   };
-  const frame = list => {
+  const frame = (list, room = 200) => {
     const box = [Math.min(...list.map(n => n.x - n.w)), Math.max(...list.map(n => n.x + n.w)), Math.min(...list.map(n => n.y - n.h)), Math.max(...list.map(n => n.y + n.h + 24))];
     // Room for the card: below the graph on a phone, on its left otherwise.
-    const phone = main.clientWidth < 700, low = phone ? 150 : 40, side = phone ? 0 : list === nodes ? 200 : 380;
+    const phone = main.clientWidth < 700, low = phone ? card.offsetHeight + 24 : 40, side = phone ? 0 : list === nodes ? room : 380;
     const k = Math.min(1.25, (main.clientWidth - side) / (box[1] - box[0] + 40), (main.clientHeight - low - 20) / (box[3] - box[2]));
-    return { x: (box[0] + box[1]) / 2 - side / 2 / k, y: (box[2] + box[3]) / 2 + (low - 20) / 2 / k, k };
+    const c = { x: (box[0] + box[1]) / 2 - side / 2 / k, y: (box[2] + box[3]) / 2 + (low - 20) / 2 / k, k };
+    // The whole map moves aside until the card hides nothing.
+    const hidden = !phone && list === nodes && room < 400 && nodes.some(n => (n.x - n.r - c.x) * k + main.clientWidth / 2 < 400 && (n.y + n.r - c.y) * k + main.clientHeight / 2 > main.clientHeight - 210);
+    return hidden ? frame(list, room + 40) : c;
+  };
+  // Names keep their size while you zoom out, so they need more room than their node. Dots move off them.
+  const tidy = () => {
+    const k = Math.max(.15, Math.min(1, frame(nodes).k * .97)), phone = main.clientWidth < 700, named = nodes.filter(n => n.up && (!n.lesson || n.key === goal));
+    for (const n of named) {
+      const rows = lines(n.title, n.lesson ? 18 : 16), size = n.mark && phone ? 0 : n.lesson ? 13 / (phone ? .7 : k) : (n.mark ? big + 2 : big) / k; // a phone hides the names of the stages
+      n.half = Math.max(n.r, Math.max(...rows.map(r => r.length)) * size * .3); n.deep = n.r + 8 + rows.length * size * 1.12;
+    }
+    for (let round = 0; round < 120; round++) {
+      for (const a of named) for (const b of nodes) {
+        if (a === b || !b.up || a.lesson && !b.lesson) continue;
+        const name = !b.lesson, dx = b.x - a.x, dy = b.y - a.y, half = a.half + (b.half || b.r) + 14, above = a.r + (b.deep || b.r) + 14, below = a.deep + b.r + 14;
+        if (Math.abs(dx) >= half || dy <= -above || dy >= below) continue;
+        const side = half - Math.abs(dx), up = dy + above, down = below - dy, part = name ? .5 : 1;
+        if (side < up && side < down) { const s = side * (Math.sign(dx) || 1) * part; b.x += s; if (name) a.x -= s; }
+        else { const s = (up < down ? -up : down) * part; b.y += s; if (name) a.y -= s; }
+      }
+      for (let i = 1; i < nodes.length; i++) for (let j = 0; j < i; j++) {
+        const a = nodes[i], b = nodes[j], dx = a.x - b.x || .1, dy = a.y - b.y, gap = Math.hypot(dx, dy), need = a.r + b.r + 22;
+        if (gap < need) { const s = (need - gap) / gap; if (a.lesson) { a.x += dx * s; a.y += dy * s; } }
+      }
+    }
+    nodes.forEach(n => { n.homeX = n.x; n.homeY = n.y; });
   };
   let flight;
   const fly = to => {
@@ -213,8 +241,9 @@ export function graph(main, { name, hubs, lessons, links, goal, begin }) {
   main.replaceChildren(stage, card, el('div', { class: 'lens' }, tool('plus', 'Zoom in', () => fly(zoom(1.4))), tool('minus', 'Zoom out', () => fly(zoom(1 / 1.4))), tool('maximize', 'Show the whole map', whole)));
   // A phone can't show every label at once, so it starts at the branch of the next lesson.
   const home = () => frame(main.clientWidth < 700 && goal ? family(byKey[goal].up) : nodes);
-  see(camera || home());
   show(null);
+  for (let i = 0; i < 4; i++) tidy(); // Moving things makes the map larger, which changes the zoom and with it the names.
+  see(camera || home());
   draw();
   requestAnimationFrame(loop);
   new ResizeObserver(([{ contentRect: r }]) => { if (stage.isConnected && r.width !== seen) { seen = r.width; see(home()); } }).observe(main);

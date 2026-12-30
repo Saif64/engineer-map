@@ -21,7 +21,7 @@
 .top nav a:hover { color: white; }
 .search { width: min(25vw, 260px); }
 #results { background: var(--panel); border-color: var(--rule); }
-main.map { height: calc(100dvh - 64px); }
+main.graph { height: calc(100dvh - 64px); }
 .map .branch { color: var(--bg); }
 .map .root { border-radius: 18px; }
 .goal { color: var(--pink); }

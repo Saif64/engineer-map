@@ -259,6 +259,8 @@ try {
   byId = Object.fromEntries(topics.map(t => [t.id, t]));
   LINKS = [...new Set(topics.flatMap(t => [...JSON.stringify(t).matchAll(/\[\[(\w+)/g)].map(m => m[1]).filter(id => id !== t.id && byId[id]).map(id => [t.id, id].sort().join())))].map(s => s.split(','));
   core = ORDER ? ORDER.map(id => byId[id]) : topics.filter(t => t.stage);
+  // Safari can get here before the styles have arrived, and the map measures the page.
+  if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
   route();
 } catch (e) {
   console.error(e);

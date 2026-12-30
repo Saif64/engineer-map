@@ -80,16 +80,17 @@ main.graph { position: relative; height: calc(100dvh - 60px); overflow: hidden; 
 .web text { fill: var(--ink); text-anchor: middle; font: 600 13px/1 var(--body); }
 .web .n { font: 600 15px var(--head); }
 .web .stage .n { fill: var(--bg); font-size: 26px; }
-.web .label { paint-order: stroke; stroke: var(--bg); stroke-width: 5; stroke-linejoin: round; transition: opacity .2s; }
+/* Names keep their size on screen by scaling back. Safari doesn't re-space the lines when the font size changes. */
+.web .label { transform: translateY(var(--y)) scale(var(--back, 1)); paint-order: stroke; stroke: var(--bg); stroke-width: 5; stroke-linejoin: round; transition: opacity .2s; }
 .web .extra .label { font-weight: 400; fill: var(--soft); }
-.web .hub .label { font: 600 calc(16px / min(1, var(--k))) var(--head); stroke-width: calc(5px / min(1, var(--k))); }
-.web .stage .label { font-size: calc(18px / min(1, var(--k))); }
+.web .hub .label { --back: calc(1 / min(1, var(--k))); font: 600 var(--name) var(--head); }
+.web .stage .label { font-size: calc(var(--name) + 2px); }
 .far .dot:not(.near, .goal) .label { opacity: 0; }
-.far .dot .label { font-size: calc(13px / var(--k)); }
+.far .dot .label { --back: calc(1 / var(--k)); }
 .web.young .label { opacity: 0; }
 .far .dot .n { font-size: 19px; }
-.far .root .label, .tiny .stage .label { opacity: 0; }
-.web.tiny .branch .label { font-size: calc(12.5px / var(--k)); }
+.far .root .label, .tiny :is(.stage, .goal) .label { opacity: 0; }
+.tiny .goal circle { transform: scale(2.4); }
 .web .goal circle { stroke: var(--pink); stroke-width: 6; }
 .web .near circle, .web :focus-visible circle { stroke: var(--pink); }
 .focus :is(.dot, .hub):not(.near) { opacity: .25; }
