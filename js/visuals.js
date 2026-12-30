@@ -24,36 +24,36 @@ export function render(visual) {
   return box;
 }
 
-export const scene = (film, i) => picture(film.items, film.scenes[i].state);
-
 const TONES = { hot: 'Look here', good: 'Works', bad: 'Goes wrong' };
 
-// A film: one big moving stage, its caption, and below it a strip with every step so far. Tap a step to go back to it.
-function film(box, { items, scenes }) {
+function film(box, { title, items, scenes }) {
   const used = Object.keys(TONES).filter(tone => scenes.some(s => items.some(n => !s.state[n.key].hidden && s.state[n.key].tone === tone)));
-  const actors = items.map(() => el('div')), line = el('p', { class: 'line', 'aria-live': 'polite' });
-  let seen = 0;
-  const strip = scenes.map((_, i) => el('button', { 'aria-label': `Step ${i + 1}`, disabled: i > 0, onclick: () => go(i) }, picture(items, scenes[i].state), el('i', {}, String(i + 1))));
-  const go = i => {
-    seen = Math.max(seen, i);
-    items.forEach((n, j) => {
-      const s = scenes[i].state[n.key];
-      actors[j].className = `actor ${n.shape} ${s.tone}${s.hidden ? ' gone' : ''}`;
-      actors[j].style.cssText = place(s);
-      actors[j].innerHTML = (n.icon ? icon(n.icon) : '') + `<span>${inline(s.label)}</span>`;
-    });
-    line.innerHTML = `<b>${i + 1}</b><span>${inline(scenes[i].caption)}</span>`;
-    strip.forEach((b, j) => { b.disabled = j > seen; b.setAttribute('aria-pressed', String(j === i)); });
-  };
-  box.append(line, el('div', { class: 'screen big', 'aria-hidden': 'true' }, actors), el('div', { class: 'strip' }, strip),
-    el('p', { class: 'legend' }, used.map(tone => el('span', { class: tone }, TONES[tone]))));
-  box.more = { left: () => scenes.length - 1 - seen, next: () => seen < scenes.length - 1 && (go(seen + 1), true) };
-  go(0);
+  box.append(el('h3', {}, title),
+    el('p', { class: 'legend' }, used.map(tone => el('span', { class: tone }, TONES[tone]))),
+    el('ol', { class: 'panels' }, scenes.map((s, i) => el('li', {}, el('p', { html: inline(s.caption) }), picture(items, s.state, scenes[i - 1]?.state)))));
 }
 
-const place = s => `left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%`;
-const picture = (items, state) => el('div', { class: 'screen', 'aria-hidden': 'true' }, items.filter(n => !state[n.key].hidden)
-  .map(n => el('div', { class: `actor ${n.shape} ${state[n.key].tone}`, style: place(state[n.key]), html: (n.icon ? icon(n.icon) : '') + `<span>${inline(state[n.key].label)}</span>` })));
+// One scene. Whatever moved since the scene before leaves an outline and an arrow.
+function picture(items, state, before) {
+  const seen = items.filter(n => !state[n.key].hidden), boxes = seen.filter(n => n.shape === 'box'), rest = seen.filter(n => n.shape !== 'box');
+  const place = s => `left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%`;
+  const draw = n => {
+    const s = state[n.key];
+    return el('div', { class: `actor ${n.shape} ${s.tone}`, style: place(s), html: (n.icon ? icon(n.icon) : '') + `<span>${inline(s.label)}</span>` });
+  };
+  const moved = rest.map(n => [before?.[n.key], state[n.key], n]).filter(([a, b]) => a && !a.hidden && (a.x !== b.x || a.y !== b.y));
+  const arrows = moved.map(([a, b]) => {
+    // The stage is 3 by 2, so one step sideways is 1.5 steps down.
+    const x = s => (s.x + s.w / 2) * 1.5, y = s => s.y + s.h / 2, dx = x(b) - x(a), dy = y(b) - y(a);
+    const cut = s => Math.min(dx ? s.w * .75 / Math.abs(dx) : 1, dy ? s.h / 2 / Math.abs(dy) : 1), from = cut(a), to = 1 - cut(b);
+    // An arrow in a gap this small is only a blot.
+    return (to - from) * Math.hypot(dx, dy) > 6 ? `<path d="M${x(a) + dx * from} ${y(a) + dy * from}L${x(a) + dx * to} ${y(a) + dy * to}" marker-end="url(#moved)"/>` : '';
+  }).join('');
+  return el('div', { class: 'screen', 'aria-hidden': 'true' }, boxes.map(draw),
+    moved.map(([a, , n]) => el('div', { class: `actor ${n.shape} ghost`, style: place(a) })),
+    el('div', { class: 'moves', html: arrows && `<svg viewBox="0 0 150 100"><defs><marker id="moved" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>${arrows}</svg>` }),
+    rest.map(draw));
+}
 
 // A diagram as a numbered list: who, does what, to whom, and why it matters.
 function story(box, { type, nodes, steps }) {

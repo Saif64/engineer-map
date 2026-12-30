@@ -1,7 +1,7 @@
 import { progressStore } from './progress.js';
 import { parse } from './parse.js';
 import { ROOT, el, icon, inline, prose } from './dom.js';
-import { pagesOf, open } from './pages.js';
+import { render } from './visuals.js';
 import { graph } from './graph.js';
 
 const $ = s => document.querySelector(s);
@@ -82,90 +82,40 @@ function listPage() {
 }
 
 // ---------- lesson ----------
-// One short page at a time. The page number is part of the address, so a reload or a link comes back to it.
-let turn = null; // the keyboard's way to the open lesson
-
-function lessonPage(t, start) {
+function lessonPage(t) {
   if (room) return room(main, t, core, level, setLevel);
-  const b = branchOf[t.branch], line = t.stage ? core : topics.filter(x => x.branch === t.branch && !x.stage), after = line[line.indexOf(t) + 1] || (!t.stage && nextUp()) || null;
-  const part = (kind, title, sign, body, chapter = 'Do') => ({ kind, title, sign, body, chapter });
-  const words = text => () => el('div', { html: prose(text) });
-  const pages = [...pagesOf(t),
-    part('read bot', 'What AI gets wrong', 'bot', words(t.ai), 'Play'),
-    part('read', 'Build it or break it', 'hammer', words(t.do)),
-    part('check', 'Check yourself', 'circle-help', () => {
-      const answer = el('div', { class: 'answer', hidden: true, html: prose(t.a) });
-      const show = el('button', { class: 'pill main', disabled: true, onclick: () => { answer.hidden = false; show.hidden = said.hidden = true; } }, 'Compare with the answer');
-      const said = el('button', { class: 'pill quiet', onclick: () => { show.disabled = false; show.click(); } }, 'I said it out loud');
-      const guess = el('textarea', { rows: 3, placeholder: 'Your answer, in your own words', 'aria-label': 'Your answer', oninput: () => { show.disabled = guess.value.trim().length < 12; } });
-      return el('div', {}, el('div', { class: 'ask', html: prose(t.q) }), guess, el('div', { class: 'tools' }, show, said), answer);
-    }),
-    part('finish', 'You’ve got it when', 'target', () => {
-      const status = el('div', { class: 'status', role: 'group', 'aria-label': 'Your progress' });
-      const paint = () => status.replaceChildren(...LEVELS.map((name, i) => el('button', { 'aria-pressed': String(level(t.id) === i), onclick: () => { if (setLevel(t.id, i) && i === 2) { status.classList.remove('party'); void status.offsetWidth; status.classList.add('party'); toast(nextUp() ? 'Nice. This one now glows on your map.' : 'That was the last core lesson. The whole map glows.'); } paint(); } }, name)));
-      paint();
-      const near = LINKS.filter(l => l.includes(t.id)).map(l => byId[l.find(id => id !== t.id)]);
-      return el('div', {}, el('div', { html: prose(t.got) }), el('h3', {}, 'How well do you know it?'), status,
-        near.length > 0 && [el('h3', {}, 'Connected lessons'), el('p', { class: 'near' }, near.map(x => el('a', { class: 'pill', href: '#/t/' + x.id, style: `--h:${branchOf[x.branch].hue}` }, el('i'), x.title)))],
-        el('details', { class: 'refs' }, el('summary', {}, 'Sources, if you want more', el('span', { html: icon('chevron-down') })), t.refs.map(r => el('p', {}, el('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.label), ' ', el('small', {}, new URL(r.url).hostname.replace('www.', ''))))));
-    })];
-  let at = Math.max(0, Math.min(pages.length - 1, (start || 1) - 1)), page;
-  const dots = pages.map((p, i) => el('button', { title: p.title, 'aria-label': `Page ${i + 1}: ${p.title}`, onclick: () => go(i) }));
-  const bar = el('div', { class: 'bar', role: 'group', 'aria-label': 'Pages' }, [...new Set(pages.map(p => p.chapter))].map(name => {
-    const mine = dots.filter((_, i) => pages[i].chapter === name);
-    return el('div', { style: `flex:${mine.length + 1}` }, el('button', { class: 'tab', onclick: () => mine[0].click() }, name), el('div', {}, mine));
-  }));
-  const place = el('span'), card = el('div', { class: 'leaf' });
-  const back = el('button', { class: 'round', 'aria-label': 'Previous page', html: icon('arrow-left'), onclick: () => go(at - 1) });
-  const on = el('button', { class: 'pill main', onclick: () => step(1) });
-  const name = () => { on.innerHTML = page.left() ? 'Show the next step' + icon('plus') : at < pages.length - 1 ? 'Continue' + icon('arrow-right') : after ? `<span>Next: ${named(after)}</span>` + icon('arrow-right') : 'Back to the map'; };
-  const go = (i, focus = true) => {
-    if (i < 0 || i >= pages.length) return;
-    card.dataset.way = i < at ? 'back' : 'on';
-    at = i;
-    page = open(pages[at]);
-    card.replaceChildren(page.box);
-    history.replaceState(null, '', `#/t/${t.id}${at ? '/' + (at + 1) : ''}`);
-    bar.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === pages[at].chapter)));
-    dots.forEach((x, j) => { x.className = j < at ? 'past' : ''; if (j === at) x.setAttribute('aria-current', 'step'); else x.removeAttribute('aria-current'); });
-    place.textContent = `${at + 1} of ${pages.length}`;
-    back.disabled = !at;
-    name();
-    if (at > 1 && !level(t.id)) setLevel(t.id, 1);
-    scrollTo(0, 0);
-    if (focus) page.box.querySelector('h2').focus({ preventScroll: true });
-  };
-  const step = way => {
-    if (way < 0) return go(at - 1);
-    if (page.next()) return name();
-    if (at < pages.length - 1) go(at + 1); else location.hash = after ? '#/t/' + after.id : overview ? '#/map' : '#/';
-  };
-  turn = step;
+  const b = branchOf[t.branch], line = t.stage ? core : topics.filter(x => x.branch === t.branch && !x.stage), at = line.indexOf(t);
+  const status = el('div', { class: 'status', role: 'group', 'aria-label': 'Your progress' });
+  const paint = () => status.replaceChildren(...LEVELS.map((name, i) => el('button', { 'aria-pressed': String(level(t.id) === i), onclick: () => { const saved = setLevel(t.id, i); paint(); if (saved && i === 2) toast(nextUp() ? 'Nice. Next on the core path: ' + named(nextUp()) : 'That was the last core topic. The whole path is done.'); } }, name)));
+  paint();
+  const part = (name, ic, body, cls = '') => el('section', { class: cls }, el('h2', { html: icon(ic) + name }), el('div', { html: prose(body) }));
+  const answer = el('div', { class: 'answer', hidden: true, html: prose(t.a) });
+  const show = el('button', { class: 'pill main', disabled: true, onclick: () => { answer.hidden = false; show.hidden = said.hidden = true; } }, 'Compare with the answer');
+  const said = el('button', { class: 'pill quiet', onclick: () => { show.disabled = false; show.click(); } }, 'I said it out loud');
+  const guess = el('textarea', { id: 'guess', rows: 3, placeholder: 'Your answer, in your own words', 'aria-label': 'Your answer', oninput: () => { show.disabled = guess.value.trim().length < 12; } });
+  const step = (x, dir) => x && el('a', { href: '#/t/' + x.id, class: dir, html: `<span><small>${dir === 'begin' ? 'Next lesson' : 'Before this'}</small><b>${named(x)}</b></span>${dir === 'begin' ? icon('arrow-right') : ''}` });
+  const article = el('article', {},
+    part('In short', 'book-open', t.what),
+    t.visuals.map(render),
+    part('You already know this', 'smartphone', t.know),
+    t.parts.map(p => el('section', {}, el('h2', {}, p.title), el('div', { html: prose(p.text) }), p.visuals.map(render))),
+    part('What AI gets wrong', 'bot', t.ai, 'warn'),
+    part('Build it or break it', 'hammer', t.do),
+    el('section', { class: 'check' }, el('h2', { html: icon('circle-help') + 'Check yourself' }), el('div', { html: prose(t.q) }), guess, el('div', { class: 'tools' }, show, said), answer),
+    part('You’ve got it when', 'target', t.got),
+    el('section', {}, el('h2', { html: icon('external-link') + 'Sources, if you want more' }), el('ul', { class: 'refs' }, t.refs.map(r => el('li', {}, el('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.label), el('small', {}, new URL(r.url).hostname.replace('www.', '')))))));
+  const contents = [...article.querySelectorAll(':scope > section:not(.visual) > h2')];
   main.className = 'lesson';
-  main.style.setProperty('--h', b.hue);
   main.replaceChildren(
-    el('header', {}, el('a', { class: 'round', href: overview ? '#/map' : '#/', 'aria-label': 'Close and go back to the map', html: icon('x') }), bar, place),
-    el('p', { class: 'crumb' }, el('i', { html: icon(b.icon) }), el('b', {}, named(t))),
-    el('h1', { class: 'sr' }, t.title), card, el('footer', {}, back, on));
-  go(at, false);
+    el('header', { style: `--h:${b.hue}` },
+      el('p', { class: 'crumb', html: `<a href="#/${overview ? 'map' : ''}"><i>${icon(b.icon)}</i>${b.name}</a> <span>${t.stage ? `Stage ${t.stage}, lesson ${core.indexOf(t) + 1} of ${core.length}` : 'Optional'}</span>` }),
+      el('h1', { tabindex: '-1' }, t.title),
+      t.parts.length > 0 && el('details', { class: 'contents' }, el('summary', {}, 'In this lesson', el('span', { html: icon('chevron-down') })),
+        el('ol', {}, contents.map(h => el('li', {}, el('button', { onclick: () => h.scrollIntoView({ behavior: 'smooth' }) }, h.textContent)))))),
+    article,
+    el('footer', {}, el('h2', {}, 'How well do you know it?'), status,
+      el('nav', { class: 'onward', 'aria-label': 'Next and previous topic' }, step(line[at + 1] || (!t.stage && nextUp()), 'begin'), step(line[at - 1], 'before'))));
 }
-// A link to another lesson shows a small preview first, so you don't lose your page.
-const peek = el('aside', { class: 'peek float', popover: 'auto' });
-document.body.append(peek);
-main.addEventListener('click', e => {
-  const link = e.target.closest('.page:not(.finish) a[href^="#/t/"]'), x = link && byId[link.hash.split('/')[2]];
-  if (!x || e.metaKey || e.ctrlKey) return;
-  e.preventDefault();
-  peek.replaceChildren(el('small', {}, `${branchOf[x.branch].name}, ${LEVELS[level(x.id)].toLowerCase()}`), el('b', {}, named(x)), el('p', { html: inline(x.what.split('\n')[0]) }), el('a', { class: 'pill main', href: '#/t/' + x.id, html: 'Open lesson' + icon('arrow-right') }));
-  peek.showPopover();
-  const at = link.getBoundingClientRect(), size = peek.getBoundingClientRect();
-  peek.style.left = Math.max(12, Math.min(innerWidth - size.width - 12, at.left)) + 'px';
-  peek.style.top = (at.bottom + size.height + 12 < innerHeight ? at.bottom + 8 : Math.max(12, at.top - size.height - 8)) + 'px';
-});
-document.addEventListener('keydown', e => {
-  if (!main.matches('.lesson') || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select')) return;
-  if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1);
-});
 
 // ---------- search ----------
 const box = $('#search'), results = $('#results');
@@ -213,11 +163,11 @@ function importProgress(text) {
 // ---------- routing ----------
 function route() {
   if (!core) return;
-  const [, page, arg, at] = location.hash.split('/');
+  const [, page, arg] = location.hash.split('/');
   if (page === 'import') { importProgress(arg || ''); return location.replace('#/'); }
   const topic = page === 't' && Object.hasOwn(byId, arg) ? byId[arg] : null;
   if (page === 't' && !topic) { toast('That topic doesn’t exist.'); return location.replace('#/'); }
-  if (topic) lessonPage(topic, +at);
+  if (topic) lessonPage(topic);
   else if (page === 'list' || page === 'path') listPage();
   else if (overview && page !== 'map') overview(main, core, level, nextUp(), arg);
   else mapPage();
@@ -225,7 +175,6 @@ function route() {
   document.querySelectorAll('.top nav a').forEach(a => { if (a.getAttribute('href') === (topic ? '' : main.matches('.list') ? '#/list' : overview && main.matches('.graph') ? '#/map' : '#/')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 addEventListener('hashchange', () => {
-  peek.hidePopover();
   if (main.matches('.list')) view.y = scrollY;
   route();
   box.value = '';
