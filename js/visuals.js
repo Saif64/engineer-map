@@ -1,6 +1,6 @@
 // The visual lesson types: films, message sequences, architecture diagrams, bars, decision trees and spot-the-bug.
-// Films and diagrams are picture stories: all steps on the page at once, numbered, each beside its explanation.
-import { el, icon, inline } from './dom.js';
+// Films and diagrams play on one stage, one step at a time.
+import { calm, el, icon, inline } from './dom.js';
 import { sims as shared } from './sims.js';
 import { sims as mobile } from './sims-mobile.js';
 
@@ -18,9 +18,10 @@ function quiz(box, { question, options }) {
 }
 
 export function render(visual) {
+  if (visual.type === 'arch') return talk(visual);
   const box = el('section', { class: 'visual ' + visual.type });
   if (visual.type === 'sim') sims[visual.name](box);
-  else ({ film, seq: story, arch: story, bars, decide, spot, quiz })[visual.type](box, visual);
+  else ({ film, seq: story, bars, decide, spot, quiz })[visual.type](box, visual);
   return box;
 }
 
@@ -55,9 +56,8 @@ const place = s => `left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%`;
 const picture = (items, state) => el('div', { class: 'screen', 'aria-hidden': 'true' }, items.filter(n => !state[n.key].hidden)
   .map(n => el('div', { class: `actor ${n.shape} ${state[n.key].tone}`, style: place(state[n.key]), html: (n.icon ? icon(n.icon) : '') + `<span>${inline(state[n.key].label)}</span>` })));
 
-// A diagram as a numbered list: who, does what, to whom, and why it matters.
-function story(box, { type, nodes, steps }) {
-  if (type === 'arch') overview(box, { nodes, steps });
+// A diagram as a numbered list: who, does what, to whom, and why it matters. Security Lab reads it this way.
+function story(box, { nodes, steps }) {
   const byKey = names(nodes), who = k => el('b', { html: icon(byKey[k].icon) + `<span>${byKey[k].name}</span>` });
   box.append(el('ol', { class: 'panels' }, steps.map(s => {
     const alone = s.kind !== 'msg' || s.from === s.to;
@@ -69,69 +69,44 @@ function story(box, { type, nodes, steps }) {
 
 const names = nodes => Object.fromEntries(nodes.map(n => [n.key, n]));
 
-const SVG = 'http://www.w3.org/2000/svg';
-
-// The nodes in their places. path(s) is the line for step s, once the board is on the page.
-function board(nodes) {
-  const cols = Math.max(...nodes.map(n => n.x)) + 1, byKey = names(nodes);
-  const cards = Object.fromEntries(nodes.map(n => [n.key,
-    el('div', { class: 'node', style: `grid-column:${n.x + 1};grid-row:${n.y + 1}`, html: icon(n.icon) + `<span>${n.name}</span>` })]));
-  const svg = document.createElementNS(SVG, 'svg');
-  const stage = el('div', { class: 'stage', style: `--cols:${cols}` }, svg, Object.values(cards));
-
-  const path = (s) => {
-    const r = stage.getBoundingClientRect(), p = byKey[s.from], q = byKey[s.to];
-    const rect = k => { const b = cards[k].getBoundingClientRect(); return { x: b.x - r.x + b.width / 2, y: b.y - r.y + b.height / 2, w: b.width / 2 + 5, h: b.height / 2 + 5 }; };
-    const a = rect(s.from), b = rect(s.to);
-    // Go around a node that sits between two others in the same column or row.
-    if (p.x === q.x && Math.abs(p.y - q.y) > 1) {
-      const side = p.x === 0 ? 1 : -1, out = a.w + 26;
-      return `M${a.x + side * a.w} ${a.y} C${a.x + side * out} ${a.y} ${b.x + side * out} ${b.y} ${b.x + side * b.w} ${b.y}`;
-    }
-    if (p.y === q.y && Math.abs(p.x - q.x) > 1) return `M${a.x} ${a.y + a.h} C${a.x} ${a.y + a.h + 34} ${b.x} ${b.y + b.h + 34} ${b.x} ${b.y + b.h}`;
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const cut = o => Math.min(dx ? o.w / Math.abs(dx) : 1, dy ? o.h / Math.abs(dy) : 1);
-    const s1 = cut(a), s2 = cut(b);
-    return `M${a.x + dx * s1} ${a.y + dy * s1} L${b.x - dx * s2} ${b.y - dy * s2}`;
-  };
-  return { stage, svg, cards, path };
-}
-
-const head = (id, cls) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="${cls}" d="M0 0L10 5L0 10z"/></marker>`;
-
-// All connections at once. Each carries the numbers of its steps in the list below.
-function overview(box, { nodes, steps }) {
-  const { stage, svg, cards, path } = board(nodes), roads = {};
-  steps.forEach((s, i) => {
-    if (s.kind !== 'msg' || s.from === s.to) return (s.keys || [s.from]).forEach(k => { const num = cards[k].querySelector('.num'); num ? num.append(` · ${i + 1}`) : cards[k].append(el('i', { class: 'num' }, String(i + 1))); });
-    const road = roads[[s.from, s.to].sort()] ??= { first: s, steps: [], num: el('i', { class: 'num' }) };
-    road.steps.push(s);
-    road.num.append((road.steps.length > 1 ? ' · ' : '') + (i + 1));
-  });
-  const all = Object.values(roads);
-  stage.classList.add('overview');
-  stage.ariaHidden = 'true'; // the list below says the same in words
-  stage.append(...all.map(r => r.num));
-  box.append(stage);
-  new ResizeObserver(() => {
-    const { width, height } = stage.getBoundingClientRect();
-    if (!width) return;
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    svg.innerHTML = `<defs>${head('head', 'tip')}${head('head-bad', 'tip bad')}</defs>` + all.map(r => {
-      const bad = r.steps.every(s => s.bad), tip = `url(#head${bad ? '-bad' : ''})`, back = r.steps.some(s => s.from !== r.first.from);
-      return `<path class="now${bad ? ' bad' : ''}" d="${path(r.first)}" marker-end="${tip}" ${back ? `marker-start="${tip}"` : ''}/>`;
-    }).join('');
-    // A number sits above the middle of a level line and on the middle of an upright one. Slanting lines may cross, so theirs sits nearer to the start.
-    const at = stage.getBoundingClientRect(), taken = [...stage.querySelectorAll('.node .num')].map(n => n.getBoundingClientRect()).map(r => ({ x: r.x + r.width / 2 - at.x, y: r.y + r.height / 2 - at.y }));
-    svg.querySelectorAll(':scope > path').forEach((line, i) => {
-      const long = line.getTotalLength(), a = line.getPointAtLength(0), b = line.getPointAtLength(long);
-      const level = Math.abs(a.y - b.y) < 8, upright = Math.abs(a.x - b.x) < 8;
-      const spots = (level || upright ? [.5, .3, .7] : [.3, .7, .5]).map(t => line.getPointAtLength(long * t)).map(p => ({ x: p.x, y: p.y - (level ? 18 : 0) }));
-      const spot = spots.find(p => taken.every(q => Math.abs(p.x - q.x) > 34 || Math.abs(p.y - q.y) > 24)) || spots[0];
-      taken.push(spot);
-      all[i].num.style.cssText = `left:${spot.x}px;top:${spot.y}px`;
-    });
-  }).observe(stage);
+// Characters who talk: a message flies from one to the other. Tap a character to see its next part.
+const RING = { 2: [[0, 0], [1, 0]], 3: [[0, 0], [1, 0], [.5, 1]], 4: [[0, 0], [1, 0], [1, 1], [0, 1]], 5: [[0, 0], [1, 0], [2, 0], [1.5, 1], [.5, 1]], 6: [[0, 0], [1, 0], [2, 0], [2, 1], [1, 1], [0, 1]] };
+export function talk({ type, nodes, steps }) {
+  const tall = nodes.some(n => n.y > 2); // more than three rows lie better on their side
+  const at = type === 'arch' ? nodes.map(n => tall ? [n.y, n.x] : [n.x, n.y]) : RING[nodes.length];
+  const cols = Math.max(...at.map(p => Math.floor(p[0]))) + 1, rows = Math.max(...at.map(p => p[1])) + 1;
+  const spot = Object.fromEntries(nodes.map((n, i) => [n.key, [(at[i][0] + .5) / cols * 100, (at[i][1] + .5) / rows * 100]]));
+  const name = Object.fromEntries(nodes.map(n => [n.key, n.name]));
+  let i = -1, seen = -1;
+  const who = Object.fromEntries(nodes.map(n => [n.key, el('button', { class: 'who', style: `left:${spot[n.key][0]}%;top:${spot[n.key][1]}%`, onclick: () => tap(n.key), html: `<i>${icon(n.icon)}</i><span>${n.name}</span>` })]));
+  const talk = s => s.kind === 'msg' && s.from !== s.to, road = {};
+  steps.filter(talk).forEach(s => { road[[s.from, s.to].sort()] ??= `<line x1="${spot[s.from][0]}%" y1="${spot[s.from][1]}%" x2="${spot[s.to][0]}%" y2="${spot[s.to][1]}%"/>`; });
+  const web = el('div', { class: 'roads', html: `<svg aria-hidden="true">${Object.values(road).join('')}</svg>` }), lines = Object.fromEntries(Object.keys(road).map((k, j) => [k, web.querySelectorAll('line')[j]]));
+  const token = el('div', { class: 'token', 'aria-hidden': 'true' }), words = el('div', { class: 'words', 'aria-live': 'polite' });
+  const pips = steps.map((_, j) => el('button', { 'aria-label': `Step ${j + 1}`, onclick: () => go(j) }, String(j + 1)));
+  const place = p => ({ left: p[0] + '%', top: p[1] + '%' });
+  const paint = () => pips.forEach((p, j) => { p.className = j <= seen ? 'past' : ''; p.setAttribute('aria-pressed', String(i === j)); });
+  function go(j) {
+    const s = steps[j], one = !talk(s), [a, b] = one ? [spot[(s.keys || [s.from])[0]]] : [spot[s.from], spot[s.to]];
+    i = j; seen = Math.max(seen, j);
+    for (const n of nodes) who[n.key].className = 'who' + (one ? (s.keys || [s.from]).includes(n.key) ? ' from' : '' : n.key === s.from ? ' from' : n.key === s.to ? s.lost ? '' : s.bad ? ' to bad' : ' to' : '');
+    for (const [k, l] of Object.entries(lines)) l.setAttribute('class', !one && k === String([s.from, s.to].sort()) ? s.bad || s.lost ? 'on bad' : 'on' : steps.slice(0, seen + 1).some(x => talk(x) && String([x.from, x.to].sort()) === k) ? 'used' : '');
+    words.innerHTML = `<small>${one ? (s.keys || [s.from]).map(k => name[k]).join(', ') : `${name[s.from]} ${icon('arrow-right')} ${name[s.to]}`}</small><b>${inline(s.label)}</b><p>${inline(s.caption)}</p>`;
+    token.className = 'token' + (s.bad || s.lost ? ' bad' : ''); token.innerHTML = icon(s.bad || s.lost ? 'x' : one ? 'activity' : 'mail');
+    const end = one ? a : s.lost ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : b;
+    Object.assign(token.style, place(end)); token.classList.toggle('rest', !s.lost);
+    if (!one && !calm()) token.animate([{ ...place(a), translate: '-50% -50%', scale: .3 }, { ...place(a), translate: '-50% -50%', scale: 1.25, offset: .2 }, { ...place(end), translate: '-50% -50%', scale: 1.25, offset: .85 }, {}], { duration: 1100, easing: 'ease-in-out' });
+    paint();
+  }
+  function tap(k) {
+    const mine = steps.map((s, j) => (s.keys || [s.from, s.to]).includes(k) ? j : -1).filter(j => j >= 0);
+    if (mine.length) go(mine.find(j => j > i) ?? mine[0]);
+  }
+  const stage = el('div', { class: 'cast', style: `--rows:${rows};--cols:${cols}` }, web, Object.values(who), token);
+  const box = el('section', { class: 'visual talk' }, stage, words, el('div', { class: 'pips' }, pips));
+  box.more = { left: () => steps.length - 1 - seen, next: () => seen < steps.length - 1 && (go(seen + 1), true) };
+  go(0);
+  return box;
 }
 
 function bars(box, { caption, unit, scale, rows }) {

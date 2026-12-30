@@ -1,6 +1,6 @@
 import { progressStore } from './progress.js';
 import { parse } from './parse.js';
-import { ROOT, el, icon, inline, prose } from './dom.js';
+import { ROOT, calm, el, icon, inline, prose } from './dom.js';
 import { pagesOf, open } from './pages.js';
 import { graph } from './graph.js';
 
@@ -88,26 +88,23 @@ let turn = null; // the keyboard's way to the open lesson
 function lessonPage(t, start) {
   if (room) return room(main, t, core, level, setLevel);
   const b = branchOf[t.branch], line = t.stage ? core : topics.filter(x => x.branch === t.branch && !x.stage), after = line[line.indexOf(t) + 1] || (!t.stage && nextUp()) || null;
-  const part = (kind, title, sign, body, chapter = 'Do') => ({ kind, title, sign, body, chapter });
-  const words = text => () => el('div', { html: prose(text) });
+  const part = (kind, title, body) => ({ kind, title, body, chapter: 'Do' });
   const pages = [...pagesOf(t),
-    part('read bot', 'What AI gets wrong', 'bot', words(t.ai), 'Play'),
-    part('read', 'Build it or break it', 'hammer', words(t.do)),
-    part('check', 'Check yourself', 'circle-help', () => {
+    part('check', 'Check yourself', () => {
       const answer = el('div', { class: 'answer', hidden: true, html: prose(t.a) });
-      const show = el('button', { class: 'pill main', disabled: true, onclick: () => { answer.hidden = false; show.hidden = said.hidden = true; } }, 'Compare with the answer');
+      const show = el('button', { class: 'pill main', disabled: true, onclick: () => { answer.hidden = false; show.hidden = said.hidden = true; answer.scrollIntoView({ block: 'end' }); } }, 'Compare with the answer');
       const said = el('button', { class: 'pill quiet', onclick: () => { show.disabled = false; show.click(); } }, 'I said it out loud');
       const guess = el('textarea', { rows: 3, placeholder: 'Your answer, in your own words', 'aria-label': 'Your answer', oninput: () => { show.disabled = guess.value.trim().length < 12; } });
       return el('div', {}, el('div', { class: 'ask', html: prose(t.q) }), guess, el('div', { class: 'tools' }, show, said), answer);
     }),
-    part('finish', 'You’ve got it when', 'target', () => {
+    part('finish', 'You’ve got it when', () => {
       const status = el('div', { class: 'status', role: 'group', 'aria-label': 'Your progress' });
       const paint = () => status.replaceChildren(...LEVELS.map((name, i) => el('button', { 'aria-pressed': String(level(t.id) === i), onclick: () => { if (setLevel(t.id, i) && i === 2) { status.classList.remove('party'); void status.offsetWidth; status.classList.add('party'); toast(nextUp() ? 'Nice. This one now glows on your map.' : 'That was the last core lesson. The whole map glows.'); } paint(); } }, name)));
       paint();
       const near = LINKS.filter(l => l.includes(t.id)).map(l => byId[l.find(id => id !== t.id)]);
       return el('div', {}, el('div', { html: prose(t.got) }), el('h3', {}, 'How well do you know it?'), status,
-        near.length > 0 && [el('h3', {}, 'Connected lessons'), el('p', { class: 'near' }, near.map(x => el('a', { class: 'pill', href: '#/t/' + x.id, style: `--h:${branchOf[x.branch].hue}` }, el('i'), x.title)))],
-        el('details', { class: 'refs' }, el('summary', {}, 'Sources, if you want more', el('span', { html: icon('chevron-down') })), t.refs.map(r => el('p', {}, el('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.label), ' ', el('small', {}, new URL(r.url).hostname.replace('www.', ''))))));
+        near.length > 0 && el('details', { class: 'refs', name: 'more' }, el('summary', {}, `${near.length} connected lesson${near.length > 1 ? 's' : ''}`, el('span', { html: icon('chevron-down') })), el('p', { class: 'near' }, near.map(x => el('a', { class: 'pill', href: '#/t/' + x.id, style: `--h:${branchOf[x.branch].hue}` }, el('i'), x.title)))),
+        el('details', { class: 'refs', name: 'more' }, el('summary', {}, 'Sources, if you want more', el('span', { html: icon('chevron-down') })), t.refs.map(r => el('p', {}, el('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.label), ' ', el('small', {}, new URL(r.url).hostname.replace('www.', ''))))));
     })];
   let at = Math.max(0, Math.min(pages.length - 1, (start || 1) - 1)), page;
   const dots = pages.map((p, i) => el('button', { title: p.title, 'aria-label': `Page ${i + 1}: ${p.title}`, onclick: () => go(i) }));
@@ -115,10 +112,25 @@ function lessonPage(t, start) {
     const mine = dots.filter((_, i) => pages[i].chapter === name);
     return el('div', { style: `flex:${mine.length + 1}` }, el('button', { class: 'tab', onclick: () => mine[0].click() }, name), el('div', {}, mine));
   }));
+  const crumb = el('p', { class: 'crumb' }, el('i', { html: icon(b.icon) }), el('b', {}, named(t)));
   const place = el('span'), card = el('div', { class: 'leaf' });
+  // Swiping turns the page too. A strip of panels takes the swipe until its last panel.
+  let from = null;
+  card.addEventListener('touchstart', e => { from = e.target.closest('input, textarea') ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, row: card.querySelector('.frames')?.scrollLeft }; }, { passive: true });
+  card.addEventListener('touchend', e => {
+    const x = e.changedTouches[0].clientX - from?.x, y = e.changedTouches[0].clientY - from?.y, row = card.querySelector('.frames');
+    if (!(Math.abs(x) > 60 && Math.abs(x) > 2 * Math.abs(y))) return;
+    if (row && row.scrollWidth > row.clientWidth + 8 && (x < 0 ? from.row + row.clientWidth < row.scrollWidth - 8 : from.row > 8)) return;
+    step(x < 0 ? 1 : -1);
+  }, { passive: true });
+  card.addEventListener('click', e => {
+    name(); // a tap on a later step may have used up the steps
+    const word = e.target.closest('mark'), it = word?.closest('.panel').querySelectorAll('.art > div')[word.className[1] - 1];
+    if (it && !calm()) it.animate([{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], 500);
+  });
   const back = el('button', { class: 'round', 'aria-label': 'Previous page', html: icon('arrow-left'), onclick: () => go(at - 1) });
   const on = el('button', { class: 'pill main', onclick: () => step(1) });
-  const name = () => { on.innerHTML = page.left() ? 'Show the next step' + icon('plus') : at < pages.length - 1 ? 'Continue' + icon('arrow-right') : after ? `<span>Next: ${named(after)}</span>` + icon('arrow-right') : 'Back to the map'; };
+  const name = () => { on.innerHTML = page.left() && !page.quiet ? 'Next step' + icon('plus') : at < pages.length - 1 ? 'Continue' + icon('arrow-right') : after ? `<span>Next: ${named(after)}</span>` + icon('arrow-right') : 'Back to the map'; };
   const go = (i, focus = true) => {
     if (i < 0 || i >= pages.length) return;
     card.dataset.way = i < at ? 'back' : 'on';
@@ -129,6 +141,7 @@ function lessonPage(t, start) {
     bar.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === pages[at].chapter)));
     dots.forEach((x, j) => { x.className = j < at ? 'past' : ''; if (j === at) x.setAttribute('aria-current', 'step'); else x.removeAttribute('aria-current'); });
     place.textContent = `${at + 1} of ${pages.length}`;
+    crumb.style.visibility = at ? '' : 'hidden'; // the first page has the title itself
     back.disabled = !at;
     name();
     if (at > 1 && !level(t.id)) setLevel(t.id, 1);
@@ -145,8 +158,7 @@ function lessonPage(t, start) {
   main.style.setProperty('--h', b.hue);
   main.replaceChildren(
     el('header', {}, el('a', { class: 'round', href: overview ? '#/map' : '#/', 'aria-label': 'Close and go back to the map', html: icon('x') }), bar, place),
-    el('p', { class: 'crumb' }, el('i', { html: icon(b.icon) }), el('b', {}, named(t))),
-    el('h1', { class: 'sr' }, t.title), card, el('footer', {}, back, on));
+    crumb, el('h1', { class: 'sr' }, t.title), card, el('footer', {}, back, on));
   go(at, false);
 }
 // A link to another lesson shows a small preview first, so you don't lose your page.
