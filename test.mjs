@@ -10,8 +10,6 @@ import { progressStore, topicIds } from './js/progress.js';
 import { where } from './js/sims.js';
 import { contrastRatio, mergeEdits } from './js/sims-mobile.js';
 import { sims } from './js/visuals.js';
-import { beats } from './js/pages.js';
-import { signs } from './js/pictures.js';
 
 for (const bad of ['lab: One\nlab: Two', 'lab: One\nwhat: Later', 'part: Text\nlab: Nested']) {
   assert.throws(() => parse('== sample | 1 | Example\n' + bad, 'example'), /final top-level block/);
@@ -166,14 +164,6 @@ for (const t of topics) {
   }
 }
 console.log(`${MAP.name}: ${topics.length} topics, ${ORDER.length} on the core path, ${topics.flatMap(t => [t, ...t.parts]).flatMap(x => x.visuals).length} visuals, ${topics.filter(t => t.parts.length).length} full lessons`);
-}
-
-// Cutting a lesson into comic panels must not lose a word, and every picture must exist.
-const words = s => s.replace(/^```.*$|^- |^\d+\. |\*\*|[:.,]/gm, ' ').split(/\s+/).filter(Boolean).join(' ');
-for (const t of topics) for (const text of [t.what, t.do, ...t.parts.map(p => p.text)]) {
-  const cut = beats(text);
-  assert.equal(words(cut.map(b => (b.lead ? b.lead + ' ' : '') + b.text).join('\n')), words(text), `${t.id}: the panels say the same as the text`);
-  for (const b of cut) for (const s of signs(b.text)) assert(icons.has(s.name), `icon ${s.name}`);
 }
 
 // The SQL injection demo must behave like a real WHERE clause.
