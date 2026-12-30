@@ -38,6 +38,10 @@ T fill 2,82 3x12
 > T 90x12 bad "300 ms"; b bad; S bad "The screen stands still" :: Nobody interrupts the sort. The frame waits, the timer waits, and a new tap would wait as well.
 > b hide; c 8,22 good; d 40,22; S good "The screen moves again" :: The sort returns. At last the loop can take the frame.
 > c hide; d 8,22 hot; T plain "over 300 ms" :: The timer asked for 10 ms and runs after more than 300. A timer says "not before", never "exactly at".
+quiz: A 300 ms task is running. Your timer is set for 10 ms. When does its job run?
+- After exactly 10 ms :: After 10 ms it only joins the line. Nothing interrupts a running task.
+* After about 300 ms :: The loop runs each task to the end. Only then does it take the next one.
+- Never, because it's too late :: It isn't thrown away. It waits in the line.
 part: What await really does
 Reading a balance from a server takes, say, 400 ms. If your task stood there and waited, the app would freeze. So you write this:
 ``` Dart
@@ -68,6 +72,10 @@ s chip 6,68 36x18 spinner
 > e hide; W bad "Screen closed"; s hide :: That tap was "back". The screen is gone, and the request is still on its way.
 > r good "answer"; q hot; N plain :: Now the answer arrives, and the second piece joins the line.
 > r hide; q 6,22 bad :: It runs as if nothing had happened, and shows a balance on a closed screen. So check first: does this still make sense?
+quiz: What happens at `await` while the server is still working on the answer?
+- The thread stands still and waits. :: Then the whole app would freeze. The function leaves the thread.
+- The function moves to a second thread. :: Both pieces run on the same thread. `async` doesn't create a new one.
+* Other tasks get their turn. :: The function hands over a note, "continue here later", and the loop is free.
 part: The fast lane
 Dart and JavaScript have a second, small line: the **microtask queue**. Think of it as a fast lane. When a task ends, the loop first empties the fast lane, completely, and only then takes the next normal event.
 What goes in there? Mostly the second pieces of your functions. When a future gets its answer, the code after `await` is put in the fast lane, so it runs before the next tap or timer. You can also put something there yourself with `scheduleMicrotask`.
@@ -172,6 +180,10 @@ F fill 2,70 60x12 60 MB
 > F bad; x 30x9 bad; y 30x9 bad :: The answers arrive for a screen that isn't there. The memory stays in use, and the data was paid for.
 > S plain "Your screen"; a show hot; b show hot; x 14x9 plain; y 10x9 plain; F plain; O show good :: Once more, now with an owner. Every request is on the screen's list.
 > S dim "Closed"; a hide; b hide; x hide; y hide; F 12x12 good "12"; O hide :: The screen closes and cancels its list. The requests end, nothing points to the screen, and the memory comes back.
+quiz: Your Flutter screen started a timer, and now it closes. Who stops the timer?
+* You do, in `dispose()`. :: Dart has no tree that cancels work for you. Whatever a `State` starts, it has to stop.
+- Flutter does. :: It doesn't cancel what you started. You're the scope.
+- Nobody has to. It stops by itself. :: It goes on, and it holds the closed screen in memory.
 part: A request, not a kill
 You might expect that cancelling simply stops the code. Most systems don't do that on purpose. Code that's stopped in the middle of a line could leave a half-written file, or a lock that nobody opens again.
 So cancelling only raises a flag that says "you're no longer wanted". The work looks at the flag at safe places and ends itself. That's what **cooperative** means.
@@ -202,6 +214,10 @@ part: It doesn't undo anything
 Cancelling is about **your** side. A request that has left the phone may already be with the server, and the server doesn't know that you lost interest.
 For reading, that's harmless. For a payment it isn't. If you cancel "pay 50" after half a second, there are three possible truths: it never arrived, it arrived and was done, or it's being done right now. You can't tell which. So "cancelled" must never be shown as "not paid".
 That's why the question "who owns this work?" comes before the code. Some work belongs to the screen, and some belongs to the **app**, because the user asked for it and expects it to finish. A payment, a sent message, a saved draft: give those to an object that lives as long as the app, or to a background job, as in [[mbg|background work and its limits]].
+quiz: You cancel "pay 50" after half a second. What do you know about the money?
+- It wasn't paid. :: The request may already have reached the server.
+- It was paid. :: The request may also have got lost on the way.
+* Nothing yet. :: Cancelling ends the waiting on your side. It doesn't undo anything, so you have to ask the server.
 part: A worked example
 The payment screen of a wallet app starts four things. Before writing code, decide the owner of each.
 - The details and the pictures: owned by the **screen**. Nobody else needs them.
@@ -354,6 +370,10 @@ G icon:eye 14,56 20x36 Check
 > 3 hide; G show good "Yes"; l good "list: min" :: 3 is the newest. The list changes.
 > G plain "Check"; 1 bad :: Two seconds later answer 1 arrives. It's a correct answer to an old question.
 > 1 dim "ignored"; 2 dim "ignored"; G bad "No" :: 1 isn't 3, so it's dropped. The order of arrival doesn't matter any more.
+quiz: Someone typed "m", then "min". The answer for "m" arrives last. What does the app do with it?
+- Show it, because it's the latest answer. :: It came last, but it belongs to an old question.
+* Drop it, because its number isn't the newest. :: Each question gets a number. Only the newest one may write to the screen.
+- Add its people to the list. :: The field says "min". People who only match "m" don't belong there.
 part: Cure 2: cancel, and cure 3: keep them together
 **Cancelling** the old request saves data, battery and work on the server. On its own it isn't a guarantee. The answer may already have arrived and be waiting in the event queue at the moment you cancel. Then its code can still run. So cancel to **save**, and compare to be **correct**.
 Kotlin and Swift have tools that do both. In Kotlin, `flatMapLatest` and `collectLatest` cancel the work for the previous value when a new one comes. In SwiftUI, `.task(id: text)` cancels the running task and starts a new one when `text` changes. In Flutter, `FutureBuilder` drops the result of an old future once you give it a new one.
@@ -366,6 +386,10 @@ class Found {
 }
 ```
 Now the screen can compare for itself: if `found.question` isn't the text in the field, show a spinner. Wrong combinations can't appear unnoticed any more, because the label is on the box. For account data this is the best cure of all: never store a balance without the account it belongs to.
+quiz: You cancel the old request every time. Is that enough to be correct?
+- Yes, a cancelled request can't answer. :: Its answer may already wait in the event queue. Then its code can still run.
+- Yes, on a fast network. :: A fast network only hides the bug. Two answers can still cross.
+* No, you also compare with the newest question. :: Cancel to save work. Compare to be correct.
 part: A worked example
 A user has two accounts. Rent holds 900, Travel holds 40. They open Rent and switch to Travel right away. The network is bad.
 1. At 0 s the app asks for Rent, ticket 1. The request gets stuck.
