@@ -4,17 +4,64 @@ import { readFileSync } from 'node:fs';
 import { parse } from './js/parse.js';
 import * as first from './js/curriculum.js';
 import * as mobile from './js/curriculum-mobile.js';
+import * as security from './js/curriculum-security.js';
+import { labScore, matches, replay } from './js/security.js';
+import { progressStore, topicIds } from './js/progress.js';
 import { where } from './js/sims.js';
 import { contrastRatio, mergeEdits } from './js/sims-mobile.js';
 import { sims } from './js/visuals.js';
 
+for (const bad of ['lab: One\nlab: Two', 'lab: One\nwhat: Later', 'part: Text\nlab: Nested']) {
+  assert.throws(() => parse('== sample | 1 | Example\n' + bad, 'example'), /final top-level block/);
+}
+
 const icons = new Set([...readFileSync('icons.svg', 'utf8').matchAll(/id="([^"]+)"/g)].map(m => m[1]));
-// Each map's address, as links on the other map write it.
-const maps = [[first, 'mobile-engineer/'], [mobile, '../']].map(([m, other]) => ({ ...m, other, topics: m.BRANCHES.flatMap(b => parse(readFileSync(`${m.MAP.dir}${b.id}.md`, 'utf8'), b.id)) }));
+const maps = [[first, './'], [mobile, 'mobile-engineer/'], [security, 'security-engineer/']].map(([m, path]) => ({
+  ...m, url: new URL(path, import.meta.url).href,
+  topics: m.BRANCHES.flatMap(b => parse(readFileSync(`${m.MAP.dir}${b.id}.md`, 'utf8'), b.id)),
+}));
 const topics = maps.flatMap(m => m.topics);
 const ids = new Set(topics.map(t => t.id));
 
-assert.equal(ids.size, topics.length, 'topic ids are unique across both maps, because they share the saved progress');
+assert.deepEqual(topicIds, ids, 'keep the cross-map progress index in sync with lesson IDs');
+assert.equal(maps[2].topics.length, 60, 'Security Lab room count');
+assert.equal(maps[2].topics.filter(t => t.lab?.cases.length).length, 13, 'security control simulators');
+
+// Two already-open tabs, a rejected write, then a cross-map transfer.
+const local = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+let saved, blocked = false, warnings = 0;
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  getItem: () => saved,
+  setItem(key, value) {
+    assert.equal(key, 'engineer-map');
+    if (blocked) throw new Error('No space');
+    saved = value;
+  },
+} });
+const tab = progressStore(() => warnings++), otherTab = progressStore(() => warnings++);
+assert(tab.set('mproc', 2));
+assert(otherTab.set('secscope', 1));
+assert.deepEqual(JSON.parse(saved), { mproc: 2, secscope: 1 });
+tab.refresh();
+assert.equal(tab.level('secscope'), 1);
+assert.equal(tab.import('unknown-2.secscope-2-extra.mproc-1.tap-2'), 1);
+assert.deepEqual(JSON.parse(saved), { mproc: 2, secscope: 1, tap: 2 });
+blocked = true;
+assert.equal(tab.clear(), false);
+assert.equal(tab.import('secscope-2'), null);
+assert.equal(warnings, 2);
+assert(tab.link().includes('secscope-2'));
+assert.equal(JSON.parse(saved).secscope, 1);
+blocked = false;
+assert(tab.set('tap', 0));
+assert.deepEqual(JSON.parse(saved), { mproc: 2, secscope: 2 });
+assert(otherTab.clear());
+tab.refresh();
+assert.equal(tab.link(), '');
+if (local) Object.defineProperty(globalThis, 'localStorage', local);
+else delete globalThis.localStorage;
+
+assert.equal(ids.size, topics.length, 'topic ids are unique across all maps, because they share the saved progress');
 assert(topics.every(t => /^[a-z0-9]{2,12}$/.test(t.id)), 'ids fit the progress link');
 assert.deepEqual(Object.keys(sims).filter(n => !topics.some(t => t.visuals.some(v => v.name === n))), [], 'every simulator is used');
 
@@ -48,21 +95,51 @@ function checkFilm({ title, items, scenes }, id) {
   });
 }
 
-for (const { BRANCHES, STAGES, MAP, topics, other, ORDER = topics.filter(t => t.stage).map(t => t.id) } of maps) {
+for (const { BRANCHES, STAGES, MAP, topics, url, ORDER = topics.filter(t => t.stage).map(t => t.id) } of maps) {
 const here = new Set(topics.map(t => t.id));
-assert.equal(MAP.other.href, other);
+assert.deepEqual(MAP.others.map(m => new URL(m.href, url).href).sort(), maps.filter(m => m.url !== url).map(m => m.url).sort());
+if (MAP === security.MAP) {
+  assert.equal(ORDER.length, topics.length);
+  assert.deepEqual([...new Set(topics.map(t => t.stage))], STAGES.map((s, i) => i + 1));
+  for (const b of BRANCHES) assert.equal(new Set(topics.filter(t => t.branch === b.id).map(t => t.stage)).size, 1);
+}
 assert.deepEqual([...ORDER].sort(), topics.filter(t => t.stage).map(t => t.id).sort(), 'ORDER lists exactly the core topics');
 const stages = ORDER.map(id => topics.find(t => t.id === id).stage);
-assert.deepEqual(stages, [...stages].sort(), 'the path follows the stages');
+assert.deepEqual(stages, [...stages].sort((a, b) => a - b), 'the path follows the stages');
 assert.equal(Math.max(...stages), STAGES.length);
 BRANCHES.forEach(b => assert(icons.has(b.icon), b.icon));
 
 for (const t of topics) {
   for (const key of ['what', 'know', 'ai', 'do', 'q', 'a', 'got']) assert(t[key]?.length > 20, `${t.id}: ${key} is missing`);
   assert(t.refs.length >= 2 && t.refs.every(r => r.label && r.url?.startsWith('https://')), `${t.id}: references`);
+  if (MAP === security.MAP) {
+    const { title, evidence, tasks, controls, cases } = t.lab;
+    assert(title && evidence && t.parts.length >= 2 && tasks.length >= 2, t.id);
+    for (const q of tasks) assert(q.prompt && q.answer?.trim() && q.answer.length <= 60 && q.hint && q.why, t.id);
+    assert.equal(tasks.length, 2, t.id);
+    for (const q of tasks) {
+      assert(matches('  ' + q.answer.toUpperCase() + '  ', q.answer));
+      assert(!matches('', q.answer) && !matches(q.answer + '-extra', q.answer));
+    }
+    assert.equal(labScore(t.lab, 0, false).level, 0);
+    assert.equal(labScore(t.lab, 1, false).level, 1);
+    assert.equal(labScore(t.lab, 2, false).level, cases.length ? 1 : 2);
+    if (cases.length || controls.length) {
+      assert.equal(labScore(t.lab, 1, true).level, 1);
+      assert.equal(labScore(t.lab, 2, true).level, 2);
+      const expected = cases.map(c => c.expected);
+      assert(expected.includes('allow') && expected.includes('block') && controls.length <= 8, t.id);
+      assert.equal(new Set(cases.map(c => c.id)).size, cases.length, t.id);
+      for (const c of controls) assert(c.blocks.every(id => cases.some(r => r.id === id)), t.id);
+      const runs = Array.from({ length: 2 ** controls.length }, (_, mask) =>
+        replay(cases, controls.filter((_, i) => mask & (1 << i))));
+      assert(runs.some(run => run.every((v, i) => v === expected[i])), `${t.id}: unsolvable controls`);
+      assert.deepEqual(runs[0], cases.map(() => 'allow'));
+    }
+  }
   assert(t.visuals.length, `${t.id}: needs a visual`);
   for (const text of [t.what, t.do, t.a, ...t.parts.map(p => p.text)]) assert((text.match(/^```/gm) || []).length % 2 === 0, `${t.id}: a code block isn’t closed`);
-  for (const [, map, id] of JSON.stringify(t).matchAll(/\[\[([\w.-]+\/)?(\w+)/g)) assert(map ? map === other && ids.has(id) && !here.has(id) : here.has(id), `${t.id}: link to unknown topic ${map || ''}${id}`);
+  for (const [, map, id] of JSON.stringify(t).matchAll(/\[\[([\w.-]+\/)?(\w+)/g)) assert(map ? maps.find(m => m.url === new URL(map, url).href && m.url !== url)?.topics.some(x => x.id === id) : here.has(id), `${t.id}: link to unknown topic ${map || ''}${id}`);
   for (const v of [t, ...t.parts].flatMap(x => x.visuals)) {
     if (v.type === 'film') checkFilm(v, t.id);
     if (v.type === 'sim') assert(sims[v.name], `${t.id}: no simulator ${v.name}`);

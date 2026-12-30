@@ -3,7 +3,10 @@ export const MAP = {
   name: 'Mobile engineer', dir: 'content/mobile/', project: 'The wallet app',
   title: 'One phone app, six rounds',
   intro: 'You build one app the whole way through: the phone side of a tiny wallet. It has to stay smooth, work without a network, survive an attacker who owns the phone, and ship to people you can’t reach afterwards. Use any toolkit and a fake server. Let AI type if you like, but you decide, you predict and you prove.',
-  other: { href: '../', name: 'Engineer map', line: 'The server side of the same wallet, and everything behind it, is on the first map:' },
+  others: [
+    { href: '../', name: 'Engineer map', line: 'The server side of the same wallet, and everything behind it, is on the first map:' },
+    { href: '../security-engineer/', name: 'Security engineer', line: 'Practice ethical testing and defense in' },
+  ],
 };
 
 export const BRANCHES = [

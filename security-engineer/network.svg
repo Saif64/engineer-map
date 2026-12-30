@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 320" fill="none">
+  <defs>
+    <linearGradient id="plate" x2=".75" y2="1"><stop stop-color="#266887"/><stop offset="1" stop-color="#102235"/></linearGradient>
+    <linearGradient id="steel" x2="1" y2=".5"><stop stop-color="#0b1b36"/><stop offset=".48" stop-color="#16304b"/><stop offset="1" stop-color="#126579"/></linearGradient>
+    <linearGradient id="face" x2=".9" y2="1"><stop stop-color="#61ffe7"/><stop offset=".45" stop-color="#1dbaac"/><stop offset="1" stop-color="#085278"/></linearGradient>
+    <linearGradient id="rim" x2=".3" y2="1"><stop stop-color="#dcfff4"/><stop offset="1" stop-color="#46f6db"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#08e5bd" stop-opacity=".42"/><stop offset="1" stop-color="#03b6bd" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="80" height="44" patternUnits="userSpaceOnUse"><path d="M0 22 40 0 80 22 40 44Z" stroke="#498aa8" stroke-opacity=".19"/></pattern>
+    <g id="base" stroke-linejoin="round">
+      <path d="M-110 0v17L0 76l110-59V0" fill="url(#steel)" stroke="#298391"/>
+      <path d="M0 59v17M-88 20l36 19" stroke="#52dfcb" stroke-width="3"/>
+      <path d="m0-59 110 59L0 59-110 0Z" fill="url(#plate)" stroke="#62cfce" stroke-width="1.5"/>
+      <path d="m0-50 94 50L0 50-94 0Z" fill="#0c293d" stroke="#267293"/>
+    </g>
+    <g id="server">
+      <path d="M-37 0v19L0 39l37-20V0" fill="url(#steel)" stroke="#368196"/>
+      <path d="M-37 0 0-20 37 0 0 20Z" fill="url(#plate)" stroke="#50b3ce"/>
+      <path d="m-31 10 4 2m3 2 4 2" stroke="#62ffe1" stroke-width="3"/>
+      <path d="m9 23 19-10" stroke="#6e96bf" stroke-width="2"/>
+    </g>
+    <path id="wires" d="M10 290 118 231H172L259 184 392 112 464 112 536 72M72 59 153 102V124L268 185 397 254H458L540 298M161 311 210 284V262L268 229 368 282 368 318M75 192 106 174H179M335 192 519 192"/>
+  </defs>
+  <path fill="url(#grid)" d="M0 0h540v320H0z"/>
+  <ellipse cx="284" cy="153" rx="242" ry="169" fill="url(#halo)"/>
+  <use href="#wires" stroke="#327385" stroke-width="2"/>
+  <use href="#wires" stroke="#63ffe2" stroke-width="2" stroke-dasharray="19 140" class="signal"/>
+  <g fill="#52e7d5" stroke="#173449" stroke-width="3">
+    <circle cx="118" cy="231" r="6"/><circle cx="392" cy="112" r="6"/><circle cx="368" cy="282" r="6"/><circle cx="153" cy="102" r="6"/><circle cx="210" cy="284" r="6"/>
+  </g>
+  <use href="#base" transform="translate(274 208)"/>
+  <use href="#base" transform="translate(274 185)"/>
+  <ellipse cx="274" cy="177" rx="130" ry="68" fill="url(#halo)"/>
+  <g stroke="#40ceca" opacity=".72"><ellipse cx="274" cy="183" rx="57" ry="27"/><ellipse cx="274" cy="183" rx="69" ry="33" stroke-dasharray="5 4"/></g>
+  <g transform="translate(102 139)"><use href="#server"/><use href="#server" y="-22"/><use href="#server" y="-44"/></g>
+  <g transform="translate(445 199)"><use href="#server"/><use href="#server" y="-22"/></g>
+  <g class="crest" stroke-linejoin="round">
+    <path d="M274 28 292 21Q326 38 357 38V108Q357 160 292 194L274 201Z" fill="url(#steel)" stroke="#57e5d8" stroke-width="2"/>
+    <path d="M274 28Q307 45 340 45V110Q340 165 274 201Q208 165 208 110V45Q241 45 274 28Z" fill="url(#face)" stroke="url(#rim)" stroke-width="3"/>
+    <path d="M274 41Q303 55 329 55V109Q329 156 274 187Q219 156 219 109V55Q245 55 274 41Z" fill="#07435a" stroke="#91ffea" stroke-width="1.5"/>
+    <path d="M274 42V186Q219 156 219 109V55Q245 55 274 42Z" fill="#0f7179"/>
+    <path d="m245 109 20 20 39-43" stroke="#99ffe5" stroke-width="11" stroke-linecap="round"/>
+  </g>
+  <g stroke="#41c9c7" stroke-width="2"><path d="M168 46h12m-6-6v12M407 53h12m-6-6v12M483 127h12m-6-6v12M121 282h12m-6-6v12"/></g>
+  <style>@media (prefers-reduced-motion:no-preference){.signal{animation:flow 5s linear infinite}.crest{animation:float 5s ease-in-out infinite}@keyframes flow{to{stroke-dashoffset:-318}}@keyframes float{50%{transform:translateY(-6px)}}}</style>
+</svg>
