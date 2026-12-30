@@ -11,6 +11,10 @@ part: Your code works away from home
 Code on your server runs in a locked building. Nobody can stop it in the middle, read its memory or swap a line. You choose the machine, and you're the only one with a key.
 The code in your app has none of that. You hand a copy to every person who installs it. From then on it runs on **their** machine, with their system, their tools and as much time as they like. They can read the file, watch it work, change it and run the changed version.
 This gives you two worlds with a line between them. The line is called a **trust boundary**: the place where data passes from something you don't control to something you do. For an app, that boundary runs along the edge of your server. Everything that comes from a phone is a **claim**. "I'm Mina." "The limit isn't reached." "The fingerprint was right." The server has to check each claim, or decide that it doesn't matter if it's a lie.
+quiz: The app tells your server "the fingerprint was right". What is that to the server?
+- A proof :: The app runs on someone else's machine, and they can change it.
+* A claim :: Everything that comes from a phone is one. The server checks it, or decides that a lie doesn't matter.
+- A mistake :: It may well be true. The server just can't rely on it.
 part: Four attackers, four different walls
 "Is the app secure?" has no answer, because it doesn't say against whom. Take the attackers one by one.
 - **The owner of the phone** can do everything on it. They can take full control of the system (that's called "root" on Android and "jailbreak" on iOS). They want free money, a cheat, or your API for their own script. Nothing on the phone stops them for good.
@@ -51,6 +55,10 @@ m fill 66,20 26x18 paid: 0
 > r plain; m bad "paid: 900,000" :: Nobody told the server about the limit. So it pays.
 > m plain "paid: 0"; r 33,64; k show good :: Now the same rule lives on the server too.
 > r 66,66 bad "refused" :: The same request again. This time the rule runs on the one machine that the attacker doesn't own.
+quiz: Your app greys out the "send" button above 10,000. Whom does that stop?
+- Nobody at all :: Honest people do learn about the limit early. That's worth something.
+- An attacker :: They send the request with a small script, and there the button doesn't exist.
+* Honest people :: In the app, the limit is a courtesy. On the server, it's the rule.
 part: Write it down: a threat model
 A **threat model** is a list of what could go wrong, made before it does. One page is enough. For each screen or feature, ask four questions:
 1. What's worth something here? Money, a token, a name, a location.
@@ -155,6 +163,10 @@ m icon:eye 72,58 24x34 proxy
 > p "answer: yes"; h hot :: Frida works here. It can watch a function, or change what it answers.
 > h plain; p plain "your code"; n hot :: Sooner or later the app talks to your server.
 > n "amount: 1"; m hot :: A proxy sits on that road. It shows the request, and it can change it before it goes on.
+quiz: You want to read an app's code without running it. Which tool do you take?
+* jadx :: It unpacks the file and turns the code back into Java that you can read.
+- mitmproxy :: That one sits between the app and the server and shows the traffic.
+- Frida :: That one changes the app while it runs.
 part: Setting it up
 **The emulator.** When you create one in Android Studio, you choose a system image. Take one **without** the Play Store, called "Google APIs" or "AOSP". Images with the Play Store are signed like a real phone, and you can't get full control there. With the others, `adb root` gives you the role of the phone's owner, with every right. That role is called **root**. You'll know it by the prompt: `#` and not `$`.
 **On iOS** a real iPhone gives you no such rights, and breaking in ("jailbreak") is often not possible on a new system. But the iOS Simulator runs apps as normal programs on your Mac, so your app's private folder is an ordinary folder there. For the rest, learn on Android. The ideas are the same on both.
@@ -183,6 +195,10 @@ part: Where your permission ends
 "I only looked" doesn't protect you. In many countries it's a crime to get into a system without permission, even if nothing breaks. So ask before you touch something: does it belong to me, or do I have a written yes?
 Watch out for one trap. Your own app is yours, but the servers it talks to may not be. A map service, a payment provider or a login service belongs to someone else. In the lab, let your app talk to a fake server on your computer.
 A **bug bounty** is a public invitation: a company writes down which of its apps may be tested, how, and what it pays for a finding. Read what's excluded. Stop at the first proof, never open another person's data, and report it privately.
+quiz: Your app uses another company's map service. May you attack that service in your lab?
+- Yes, because the app is mine :: The app is yours, but the servers it talks to may not be.
+- Yes, if I only look :: In many countries, getting in without permission is a crime, even if nothing breaks.
+* No, I use a fake server :: It runs on your computer, so everything you attack belongs to you.
 part: A worked example
 DIVA is an Android app that was made insecure on purpose, for practice. Its first exercise is a payment form. You type a card number, tap the button, and it says that an error happened.
 **The question:** where did the number go? You look at the log while you tap:
@@ -273,6 +289,10 @@ k chip 6,68 36x18 key sk_51ab
 > n dim "machine code" :: From Swift or Dart you get machine code. Now the logic is really hard to read.
 > u bad; k bad :: But look at the texts. The app needs them to work, so they're in the file in every case.
 > L "Your server"; n hide; u plain; k good 6,68 :: The only key that nobody finds is the one that isn't in the file. It stays on your server.
+quiz: Your app is compiled to machine code. What can an attacker still read easily?
+- Nothing :: The structure is mostly gone, but not everything is.
+- The code, almost as you wrote it :: That's true for Kotlin and Java. Machine code takes practice and time.
+* The texts, such as addresses and keys :: The program needs them, so they must be in the file.
 part: What obfuscation does, and what it doesn't
 **Obfuscation** means making code hard to read without changing what it does. On Android the build tool **R8** does it when you switch on `isMinifyEnabled`. It also throws away unused code, which makes the app smaller. In Flutter you add two options to the build:
 ``` In a terminal
@@ -302,6 +322,10 @@ Hiding doesn't work, so ask something else about each key: what can a stranger d
 - **Nothing bad.** It only names your app, like a customer number. Leave it in.
 - **Cost you money**, like a key for maps. Limit it at the provider: only this app's signature, only this function, a daily spending cap. The check of the signature can often be faked, so the cap matters most.
 - **Read data or move money.** It never goes into an app. Your server holds it and makes the call.
+quiz: A key can read customer data. Where does it belong?
+- In the app, cut into three pieces :: The app has to put it together before using it. The attacker waits there.
+* On your server :: It makes the call, so the key never leaves it.
+- In the app, encrypted :: Then the key for that key is in the app too.
 part: Changed and signed again
 Someone who can read your app can also change it: remove a check, add their own code, and pack it again. Every app has a **signature**, a seal made with the developer's private key. Any change breaks it. So they sign the changed app with **their own** key, and it installs fine as a new app.
 What the seal does prevent: this copy can't be installed as an **update** over yours. On iPhones it's harder, since all code needs a certificate from Apple. There's more in [[msign|signing]].
@@ -385,6 +409,10 @@ Every check that ends in a yes or no inside the app falls to this one trick. Her
 - "Did this person pay for the premium version?"
 Read the code after the answer. If it looks like `if (ok) showBalance()`, then the balance was already in the app before anyone checked. The check is a sign on a door that isn't locked.
 On both systems, the simple fingerprint call is of this kind. On iOS, `evaluatePolicy` reports success or failure. On Android, a prompt without a key does the same. In Flutter, `authenticate()` from the `local_auth` package returns a `bool`. They're fine for hiding a screen from a curious child. They don't protect money.
+quiz: The app checks for a fingerprint with `if (ok) showBalance()`. What does an attacker need?
+* A hook that always answers "ok" :: The balance was already in the app. The check is a sign on a door that isn't locked.
+- A copy of the right fingerprint :: Too much work. They change the answer, not the finger.
+- The source code of your app :: A script can reach a function in the running app by its name.
 part: Make the check produce something
 The attacker can replace an **answer**. They can't replace a **thing they don't have**. So build it so that the next step needs such a thing. There are two good ones.
 **A key.** The balance or the token is stored encrypted. The key for it is in the phone's secure hardware, and the hardware lets it work only after it has seen the right finger itself. Your app doesn't get a "yes". It gets the decrypted data, or it doesn't. On Android you give the fingerprint prompt a **CryptoObject**, a piece of encryption work that the finger unlocks. On iOS you store the secret in the keychain with an access rule that demands Face ID or Touch ID.
@@ -402,6 +430,10 @@ F icon:fingerprint 62,60 28x34 finger
 > F bad "no finger"; k dim :: The hardware never saw a finger, so the key doesn't work. A "yes" inside the app doesn't reach it.
 > c plain "wait"; F good "Mina"; k good; d plain :: Now the real person touches the sensor. The hardware checks it by itself and lets the key work.
 > d good "balance: 8,200" :: The balance opens. The app decided nothing. It received something that it couldn't make up.
+quiz: Which check can't be answered with a false "yes"?
+- One that's hidden deep in the code :: Hidden or not, its answer can still be replaced.
+- One that asks three times :: Then the attacker replaces three answers.
+* One that releases a key :: They can replace an answer, but not a thing they don't have.
 part: What detection is still worth
 Many apps look for root or for Frida and refuse to start. That check is again a yes or no in the app, so it can be hooked as well. It stops people who only run a finished script. It also locks out honest people with unusual phones.
 So treat it as a small speed bump on top. The OWASP standard for mobile apps sees it the same way: such measures never replace a sound design.
@@ -507,11 +539,19 @@ C box 54,4 44x92 Other computer
 > w bad "not in any file"; H good "stays here" :: It isn't there. The hardware has no command to hand it out, so nobody could copy it.
 > C dim; u dim; w hide; t bad "app opens it" :: On the phone itself it's different. With full control they can make the app use the key, as it does every day.
 > t good "token expired" :: So copying is prevented, and misuse isn't. A token that's valid for only a few minutes limits that damage.
+quiz: How does your app use a key that lives in the phone's hardware?
+* It sends data in and gets a result back. :: The key works inside and never comes out.
+- It reads the key and encrypts with it. :: There's no command for "show me the key".
+- It asks the server for the key. :: The key is born in the phone and stays there.
 part: Two halves: signing
 For a token, one key that locks and unlocks is enough. For a payment you want something better: a proof that the **server** can check.
 That's what a **key pair** is for, two keys that belong together. The **private** one stays in the hardware and makes signatures. The **public** one goes to your server and checks them. A signature fits exactly one text and one key pair. Change one digit of the amount, and the check fails. And the public half can't make signatures, so it's no problem if someone steals it from the server.
 So the app registers once: it makes a pair and sends the public half, while the person is freshly logged in. Later, each important action comes with a signature. The server then knows: this phone, this amount, this receiver.
 On iPhones, the usual key in the Secure Enclave is of a kind called P-256, made for signatures and key exchange. The key must be created there. You can't put an existing one in.
+quiz: Someone steals the public half of the key pair from your server. What can they do with it?
+- Sign payments :: Only the private half makes signatures, and it stays in the phone.
+- Read the private half :: It was never on the server.
+* Only check signatures :: The public half can't make any, so the theft is no problem.
 part: Conditions, and what a finger does
 When you create a key, you can attach conditions. The hardware enforces them, not your app.
 - **Only while the phone is unlocked.** A good default for tokens.
@@ -638,6 +678,10 @@ l fill 6,68 36x18 log file
 > C hot; r show bad :: A day later the app crashes somewhere else. The crash library sends the last log lines along.
 > C plain; U show bad :: Now everyone who can open crash reports can read a working token. Nobody attacked anything.
 > l good "log: login ok"; r good "report: login ok"; U plain :: The fix is one line: log that it happened, and never the object.
+quiz: What keeps a login token out of the logs most safely?
+* A class that can't print its secret :: Then even a careless log line shows nothing useful.
+- A rule that nobody logs tokens :: Someone will forget it on a busy day.
+- Deleting the logs once a week :: By then, the crash service has already sent them to its server.
 part: Copies that the system makes
 **Backups.** Android backs up almost all files of your app by default, to the person's own cloud account: databases, settings and other files. Only the cache folders and a folder called "no backup" are left out. That's friendly for a list of contacts and wrong for a login. Name what must stay behind, for the cloud and for the move to a new phone:
 ``` XML, for apps that target Android 12 or later
@@ -665,6 +709,10 @@ T icon:venetian-mask 62,58 28x34 Thief
 > i plain; c good "locked"; b good "locked" :: A minute later your app locks itself. You think that everything is hidden now.
 > T hot; i bad :: Someone picks up the phone and opens the app switcher. The picture is still there, code and all.
 > T plain; i good "your logo" :: The fix: when the app goes to the background, cover the private parts first. The picture then shows your logo.
+quiz: Android backs up your app's files by default. What about a login token?
+* Name it as something that must stay behind :: Only the cache folders and the "no backup" folder are left out by themselves.
+- Android leaves it out by itself :: It can't know which of your files is secret.
+- It should go along, for the new phone :: A file that a hardware key encrypted is only an error on another phone.
 part: Places where people type and copy
 - **Screenshots.** On Android, the window flag `FLAG_SECURE` blocks them, and also hides the window in the app switcher and in most screen sharing. On iOS you can't block a screenshot. You can cover the screen when the app goes to the background.
 - **Clipboard.** Since Android 10, only the app in front and the keyboard can read it. Newer versions show a short message when an app does, and iOS 16 and later ask the person first. Still, a copied card number lies there. Offer "copy" only where people need it, and mark private text as sensitive on Android.
@@ -734,6 +782,10 @@ part: Why there are two tokens
 After login, the server needs to recognise you in each request. Sending the password every time would mean storing it. So the server gives the app a **token**, a long random or signed text that says "this is Rima's session".
 Whoever has the token can act as Rima. That's a conflict: a short life limits the damage of a theft, and a long life saves her from logging in every hour.
 Two tokens solve it. The **access token** goes with each request and lives for minutes. The **refresh token** lives much longer, goes only to the login server, and buys new access tokens. Keep it in the protected storage from [[mkeys|keys in hardware]].
+quiz: Why does the access token live only for minutes?
+- To save space on the phone :: It's only a short text. Its size isn't the problem.
+* To limit the damage if it's stolen :: Whoever has it can act as you, but not for long. The refresh token buys new ones.
+- To make people log in more often :: That's what the refresh token prevents.
 part: Logging in through the browser
 OAuth is the common standard for logging in at one place and getting tokens for another. Its rules for apps say: use the system's browser, not a web view of your own. Your app could read every key typed into its own web view, so people would have to trust each app with their password.
 Android offers a **Custom Tab** for this, and iOS has `ASWebAuthenticationSession`. Both look like part of your app, but your code can't look inside.
@@ -744,6 +796,10 @@ Another app might catch that link. **PKCE** (say "pixy") protects the exchange:
 2. It sends only a **hash** of it with the login request. A hash is a fingerprint: easy to compute, practically impossible to turn back.
 3. When your app exchanges the code, it shows the verifier. The server computes the hash and compares.
 A thief has the code but not the verifier. The server refuses.
+quiz: Another app catches the link with your login code. Why is the code useless there?
+* The thief doesn't have the verifier. :: Only your app knows that secret. Without it, the login server refuses.
+- The code is encrypted. :: It's readable. Something else is missing.
+- The browser takes the code back. :: The browser has done its part once the link is on its way.
 part: One refresh at a time
 Many servers use **rotation**: each refresh returns a new refresh token, and the old one stops working. If an old one appears again, two parties must have it, and one may be a thief. The server can't tell which, so it ends the whole session.
 Now your own app can look like the thief.
@@ -825,6 +881,10 @@ A test server often has a certificate that no known CA signed. The app shows an 
 client.badCertificateCallback = (cert, host, port) => true;
 ```
 It says "accept everyone", for every server. If it reaches the store, anyone on the same Wi-Fi can stand in the middle. The right way is to give the test server a proper certificate, or to trust your own test CA in debug builds only. On Android, the network security configuration, a settings file in your app, has `debug-overrides` for that. For Dart's own HTTP client, add the test CA to its `SecurityContext`, also only in debug builds.
+quiz: Your test server has a certificate that the app rejects. What do you do?
+* Trust a test CA in debug builds only :: The version in the store still checks everyone properly.
+- Accept every certificate until the release :: If that reaches the store, anyone on the same Wi-Fi can stand in the middle.
+- Use plain `http` for the tests :: Then the tests skip the very part that protects your users.
 part: What pinning adds
 Your phone trusts many CAs. If one is tricked into signing a certificate for your domain, the normal check says yes. **Pinning** adds a question: is this one of the keys that **I** know?
 The app contains a **pin**, a hash of the server's public key. Pin the key, not the whole certificate: a certificate is replaced regularly, but it can keep the same key.
@@ -843,6 +903,10 @@ k chip 62,24 32x18 key A
 > P bad "App locked out" :: It can't even download a new list from this server. Only an update from the store helps, and many people install it late.
 > P plain "Installed app"; p plain; q show good; k good :: With a backup, it goes differently. Key B was in the app long before the change, so the app connects.
 > p hot "pin: key C" :: Then the next version replaces A with C, the new backup. There's always one key in reserve.
+quiz: You pin one key and later change the server's key. What do the installed apps do?
+- They load the new pin by themselves. :: The pin is baked into the app. New pins need an update.
+* They refuse to connect. :: They do what you told them. That's why you always include a backup key.
+- They connect and show a warning. :: A failed pin ends the connection.
 part: A worked example
 A wallet pins two keys. Key A is in use. Key B was created at the same time, and its secret half lies offline in a safe.
 Key A leaks. The team puts key B on the server the same day. All installed apps connect, because they already know B. The next version contains B and a new backup, C.
@@ -910,12 +974,20 @@ A **verified link** uses a normal web address instead, such as `https://wallet.e
 1. Your app names the domain in its settings.
 2. The website has a file that names the app. On Android (App Links), it's `/.well-known/assetlinks.json`, with the fingerprint of the key that signs your app. On iOS (Universal Links), it's `/.well-known/apple-app-site-association`, with your team and app id.
 3. The system compares the two. A hostile app can write your domain into its settings, but it can't put a file on your website.
+quiz: Why can another app catch a link that starts with `wallet://`?
+* Nobody owns such a prefix. :: Any app can register it. A verified link needs proof from your website.
+- It has broken into your app. :: It doesn't need to. The system hands it the link.
+- The link isn't encrypted. :: The problem isn't who can read it. It's who receives it.
 part: What the link may do
 A verified link reaches the right app. That says **nothing** about who wrote it. Anyone can put `https://wallet.example/pay?to=X&amount=500` into a message.
 So treat its content by three rules:
 - **Check the values.** Is the amount a positive number? Does the id have the right form? Unknown paths lead to the home screen.
 - **Keep the order.** If the screen needs a login, the link waits until after it. Then the server checks whether this person may see the record.
 - **Suggest, never act.** A link may fill in a form. Paying, deleting or changing a setting needs a tap from a person who sees what will happen.
+quiz: Someone opens a link with a receiver and an amount of 500. What may your app do?
+- Pay, because the link is verified :: That says which app gets the link. It says nothing about who wrote it.
+- Pay, if the person is logged in :: The person has only tapped a link. They haven't agreed to a payment.
+* Fill in the form and wait for a tap :: A link may suggest. Paying needs a person who sees what will happen.
 part: The other doors on Android
 An Android app consists of parts: screens (**activities**), background workers (**services**), receivers of messages and providers of data. Each can be **exported**, which means that other apps may start it directly. For parts that react to outside messages, newer Android versions make you write `android:exported` as true or false yourself.
 An exported screen can be opened without passing through the ones before it.
@@ -1018,12 +1090,20 @@ n chip 75,46 20x18 login token
 > b bad; n bad :: The new page calls the same function and gets the same token.
 > p bad "refused"; b good "asks who"; n plain :: Better: the app blocks foreign addresses, and the bridge checks who's calling.
 > p bad "your page, hacked"; b good "tiny jobs"; n good "stays here" :: Even your own page can be hacked. So a good bridge can't hand out the token at all.
+quiz: Who can use the bridge in your web view?
+- Only your own page :: It feels that way, but the bridge doesn't belong to the page.
+* Whatever is loaded there :: One redirect, and a stranger's page holds your bridge.
+- Only your app's code :: The bridge exists so that a page can call your app.
 part: Four locks
 1. **Addresses.** Check each navigation and allow only your own hosts, with `https`. Open everything else in the system browser, where people see the address.
 2. **Settings.** Turn JavaScript off if the page doesn't need it. Keep access to local files off, or a script might read your app's private folder.
 3. **The caller.** On Android, `addWebMessageListener` takes a list of allowed origins. The older `addJavascriptInterface` puts its object into **every frame**, including an advert from someone else inside your page. On iOS, the message tells you the origin of the frame that sent it.
 4. **Tiny functions.** Offer `close()` or `openReceipt(id)`, and check the values. Never offer "run this command" or "give me the token".
 The fourth lock matters most, because it still holds when the others fail. One way they fail is **XSS**: a hole in a website through which an attacker's script runs as part of the real page. The address is then yours, and the script isn't.
+quiz: Which function may a bridge offer?
+* `close()` :: It's tiny and harmless, even if a stranger's script calls it.
+- `getToken()` :: A script on the page could then act as your user.
+- `run(command)` :: That gives the page everything your app can do.
 part: A worked example
 A wallet shows an offers page. The page wants to start a payment, so the first version has `callNative('pay', {to, amount})`, and it pays.
 A comment field on the offers page has an XSS hole. A stranger's comment contains a script, and everyone who opens the page in the app pays the stranger. The address was right the whole time.
@@ -1095,6 +1175,10 @@ part: The witness
 - **Android: Play Integrity.** Your app asks Google Play for a token. In it, Google says whether it knows this app version, whether the phone passes its checks, and whether the person got the app from Play. Your server has the token decoded and reads the result.
 - **iOS: App Attest.** Your app creates a key in the Secure Enclave, the protected chip. Apple certifies once that the key belongs to a genuine copy of your app. Later, the app signs important requests with it, and your server checks the signature and a counter.
 In both cases, the app only **carries** the statement. The server judges it.
+quiz: Who judges the statement about your app?
+* Your server :: It reads the result or checks the signature, and then it decides.
+- The app itself :: It only carries the statement. The attacker could change its answer.
+- The phone :: It helps to make the statement, but it belongs to the person you're not sure about.
 part: Why each statement needs a number
 A signed statement stays correct forever. So an attacker could get one from a real phone and send it with a thousand false requests. That's a **replay**.
 The cure is a **challenge**: a fresh random number from your server that must appear inside the statement, and that counts only once.
@@ -1115,6 +1199,10 @@ part: What it proves, and what it doesn't
 A good result says: this was probably your real app, on a healthy phone. It doesn't say that the **person** is honest. A thief with a stolen phone passes. So does a room full of real phones, operated by hand.
 A bad result isn't proof of an attack either. Some honest people have old phones, phones without Google services, or a system they installed themselves.
 So don't build a wall from it. Use it as one signal, together with the amount, the history and the usual place.
+quiz: A phone fails the check. What does your server do?
+- Block the account, to be on the safe side :: Some honest people have old phones, or phones without Google services.
+* Ask for an extra step before risky actions :: A failed check means "unclear", not "guilty". It's one signal among several.
+- Ignore it :: It's still a signal, together with the amount and the history.
 part: A worked example
 A wallet has three results and three actions. These are example rules:
 - **Look at the balance:** always allowed. An unclear result is only written down.
