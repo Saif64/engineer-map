@@ -11,6 +11,10 @@ part: Widgets describe, elements remember
 A **widget** is a small object with settings, such as a text and a colour. All its fields are final, so it can't change. That costs little, because a widget holds no pixels and no position on the screen.
 When a widget is first used at some place in the tree, Flutter creates an **element** for that place. The element points to its current widget. For a `StatefulWidget`, it also holds the `State` object, with your variables in it.
 You use elements every day: the `BuildContext` in your build method **is** the element. That's why `Theme.of(context)` works. It starts at that place and looks upwards.
+quiz: Flutter makes new widgets all the time. What holds on to your state?
+- The widget :: It's only a description. Its fields are final, and it gets thrown away.
+* The element :: It keeps its place in the running app and holds the `State` object.
+- The render object :: It knows sizes, positions and how to paint, but not your variables.
 part: Render objects do the heavy work
 Some widgets, such as `Padding` or the one inside `Text`, also create a **render object**. It knows its size, its position and how to paint itself.
 Many widgets have none. A `StatelessWidget` of yours only combines others, so it has an element but no render object. The render tree is therefore much smaller than the widget tree.
@@ -33,6 +37,10 @@ y chip 62,60 32x18 place 2: empty
 > a plain; b plain; x hot; y hot :: Flutter compares place by place. Same type, no keys, so both elements stay where they are.
 > x bad; b bad; y plain :: Now the tick stands beside Food. Nobody ticked Food.
 > a good "Rent, key R"; b plain "Food, key F"; x 62,60 good "key R: ticked"; y 62,24 "key F: empty" :: With keys, Flutter finds the element with the same name tag and moves it. The tick follows Rent.
+quiz: Two rows of the same type swap places, and they have no keys. What does Flutter do?
+- It moves each row together with its state. :: For that it needs a key made from the row's data.
+- It destroys both rows and starts from zero. :: The type is the same and both keys are empty, so both elements stay.
+* It leaves both states where they were. :: Only the descriptions are swapped. So each state now sits in the wrong row.
 part: A worked example
 A wallet screen shows a balance above a list of payments. The balance changes from 500 to 450, and you call `setState` in the balance widget.
 1. Its build method makes a new `Text('450')`. The old `Text('500')` becomes garbage.
@@ -108,6 +116,10 @@ So Flutter separates "something changed" from "make a picture". The first is a n
 part: What setState really does
 `setState` runs your function, marks the element as **dirty** and asks the system for a signal at the next beat of the screen. Then it returns. Your next line runs before anything was built.
 Call it ten times, and the element is still just dirty. When the signal comes, Flutter builds it once, with the latest values.
+quiz: You call `setState` ten times before the next beat of the screen. How often is the element built?
+- Ten times :: Each call only marks it as dirty. It can't get dirtier than that.
+* Once :: At the next beat, Flutter builds it with the latest values.
+- Not at all :: Each call also asks for a frame, so a build will come.
 part: Four phases, one after the other
 1. **Build.** Flutter runs the build method of each dirty element and compares the new widgets with the old ones, as in [[ftree|the three trees]]. The result is a list of render objects that need work.
 2. **Layout.** Each parent passes **constraints** down, such as "at most 360 wide". Each child answers with its size. One walk down and up is enough.
@@ -128,6 +140,10 @@ s chip 5,20 22x18 setState 10 times
 > l plain; p show hot :: Paint writes a list of drawing commands. There isn't a single pixel yet.
 > p plain; r show hot :: The list goes to the raster thread, which makes the pixels with the GPU.
 > s hide; b 5,20 good; l 23,20 good; p 41,20 good; r 58,68 38x18 bad "raster: big blur" :: Another frame, with a large blur. Your Dart code was quick, and the frame is late anyway. Look at both threads.
+quiz: A large blur makes frames late, although your Dart code is quick. Which phase is too slow?
+- Build :: A blur is only one short line there.
+- Layout :: That phase passes limits down and sizes up. The blur costs something else.
+* Raster :: Turning the commands into pixels is the hard part. It runs on its own thread, with its own budget.
 part: How work is skipped
 Each phase has its own way to stop early.
 - **Build** stops when the new widget is the very same object as the old one. A `const` widget is always the same object, so Flutter goes no further there. A `child` that you pass through a builder works the same way.
