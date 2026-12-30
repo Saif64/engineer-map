@@ -12,6 +12,10 @@ The reason is that your request has to pass several links, one after the other. 
 The system tries to look a little further, and it's honest about the limits:
 - **Android** separates two facts about a network. `NET_CAPABILITY_INTERNET` means the network is meant to reach the internet. `NET_CAPABILITY_VALIDATED` means the system probed it and really got through. The second is the better one, and it still says nothing about **your** server.
 - **iOS** has `NWPathMonitor`. Its answer "satisfied" means a path is available for opening connections. Whether anyone answers at the other end is open.
+quiz: The phone says that it's online. What do you really know?
+- Your request will reach the server. :: The check looks at the first link only, and your request needs all of them.
+* There was a network a moment ago. :: That's a hint for when to try, never a reason to skip handling errors.
+- The connection is good. :: In a crowded stadium you can have full bars, and nothing gets through.
 part: The network that lies
 Hotels, trains and airports often use a **captive portal**. That's a Wi-Fi that lets you join, but catches your requests until you've logged in on its web page.
 With HTTPS, your app notices at once. The portal can't prove that it's your server, so the secure connection fails with a certificate error. With plain HTTP, the portal can simply answer: status 200, "everything is fine", and a web page as the content. An app that checks only the status code tries to read a balance out of that page.
@@ -54,6 +58,10 @@ If you can't know, you have to decide how long to wait. A **timeout** is that de
 Set your own limit, by asking who is waiting. For a person looking at a spinner, about 10 seconds is a good start. For an upload in the background, minutes are fine.
 Then be careful with the words. After a timeout you know that **no answer came**. You don't know that the request failed. For reading a balance, that makes no difference, so ask again. For sending money, it's the whole difference. [[mretry|Retrying without paying twice]] is about that case.
 One more delay comes from the phone itself. The mobile radio sleeps to save battery. Android's documentation gives over 2 seconds for waking it up on a typical 3G phone. Newer networks are quicker, but the first request after a pause is still the slow one. [[mbatt|Battery, radio and heat]] has the details.
+quiz: You send a payment, and your time limit runs out. What do you know now?
+- The payment failed. :: Only your waiting ended. The server may have done the work.
+- The server is down. :: The answer may just as well have got lost on the way.
+* No answer came. :: That's all you know. For a balance, ask again. For money, it's the whole difference.
 part: A worked example
 The wallet shows a balance. This function treats the network as something in between:
 ``` Dart
@@ -148,6 +156,10 @@ The way out is to make repeating harmless. An operation is **idempotent** if doi
 You do it with an **idempotency key**. That's a long random text that your app creates for each payment and sends along, usually in a header. The server keeps a list of the keys it has seen, together with the results. A new key means a new payment. A known key means "I did this already", so it returns the saved result and moves no money.
 Now one reaction fits all three stories: send it again with the **same key**. If the first request was lost, the second one does the work. If it was done, the second one only fetches the answer.
 The key stands for what the person **meant**, not for one request. One tap on Pay is one intention, however many times the phone has to try. If the person really wants to send another 50, that's a second intention, and it gets a second key.
+quiz: No answer came, so the app sends the payment again. Which key does it send along?
+* The same key :: The server either does the work now or returns the saved result. The money moves once.
+- A new key, because it's a new request :: The key stands for what the person meant, not for one request.
+- None, because it's only a repetition :: Then the server can't tell a repetition from a second payment.
 part: The phone's extra rule: write it down first
 On a phone, your process can end at any moment. The system needs memory, the battery dies, or the person swipes the app away because "it hangs". That's most likely in the middle of a payment, because that's when it hangs.
 If the key was only in a variable, it's gone. The app starts again, sees an unfinished payment, creates a **new** key and sends. To the server, that's a new payment.
@@ -166,6 +178,10 @@ S box 60,4 38x92 Server
 > n hide; m hide; k plain "key 7f3a"; d hot "disk: 7f3a" :: Version two writes the key to disk before it sends anything.
 > P bad; k bad "gone"; m show good :: The same accident: the payment is booked, and the app dies.
 > P plain; k good "key 7f3a"; d good; m good "known: 50 paid" :: The app reads the old key from the disk. The server recognises it and sends back the first result. One payment.
+quiz: When do you save the key to the disk?
+- When the server has answered :: The app may be killed before that, and then the key is gone.
+- When the first try has failed :: A killed app gets no chance to save anything.
+* Before the first try :: After a restart, the app finds the payment with its old key and can safely try again.
 part: What to try again, and what not
 Not every failure deserves another try. Ask one question: **could the same request succeed later?**
 - **No answer, a timeout, a broken connection:** yes. Try again with the same key.
@@ -289,6 +305,10 @@ Apple and Google promise to **try**. Here's what can happen on the way:
 - **The order changes.** FCM doesn't guarantee it for normal messages.
 - **It comes twice.** Your own server may repeat a send after a timeout, just like your app does with a payment.
 You can choose what happens when several messages wait. Give them the same **collapse key** (`collapse_key` in FCM, `apns-collapse-id` for APNs) and a newer one replaces the older one. That's right for "something changed" and wrong for chat messages, where every one counts.
+quiz: You send five pushes to an iPhone that's switched off. What arrives when it's back on?
+- All five, in order :: Apple stores only one per app.
+* Usually only the last one :: That's one reason why a push must never carry the only copy of anything.
+- Nothing, because the phone was off :: Apple keeps one message for a while, for 30 days or less.
 part: Say "look", not "it's 450"
 It's tempting to put the new balance into the push. It saves a request, and it works on your desk. Then two pushes travel at the same time, and the older one arrives last.
 A push that carries a **value** needs perfect order, and you don't have that. A push that says only "something changed" doesn't. However late or often it comes, the app asks your server and gets the current value.
@@ -306,6 +326,10 @@ p chip 70,30 26x18 shows 500
 > s plain; y hide; p good "shows 380" :: The second push is quicker. The phone shows the right number, by luck.
 > x hide; p bad "shows 450" :: Then the first one arrives. The app believes it, and the balance jumps back in time.
 > s hot; x show plain 36,22 "something changed"; p good "shows 380" :: Now the push carries no number. The app asks the server each time it knocks, so the order doesn't matter.
+quiz: A push says that money has arrived. How does the app get the new balance?
+* It asks the server. :: However late or often the push comes, the app gets the current value.
+- It reads the balance from the push. :: Two pushes can cross, and then the older number wins.
+- It adds the amount from the push. :: A push can come twice or never, so the sum would be wrong.
 part: Pushes that people don't see
 There are two kinds. A **visible** push shows a notification, and the system can do that even if your app isn't running. A **silent** push wakes your app for a moment, so it can fetch something.
 Silent ones look like a free way to run in the background, and the systems know that. Apple says not to send more than two or three per hour. It treats them as low priority and gives your app 30 seconds for the work. On Android, high priority is meant for messages that people get to see. If yours don't show anything, FCM may lower them to normal.
