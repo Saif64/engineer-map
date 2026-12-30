@@ -7,6 +7,10 @@ part: What got cheap
 For a long time, a mobile developer was paid for a skill that takes years: turning a picture into a working screen. A language model does much of that now. It has seen a huge number of login forms, lists and settings pages, and it produces the next one quickly.
 It's good where two things are true: the task has been solved many times in public, and the text of the request contains everything needed. Model classes, a known layout, a test for a pure function and a script are like that.
 So the price of **typing code** falls. The price of **knowing whether it's right** doesn't.
+quiz: AI makes one of these two cheap. Which one?
+* Typing the code :: It has seen a huge number of forms and lists, so the next one comes quickly.
+- Knowing whether the code is right :: That price doesn't fall. Someone still has to find out.
+- Both :: Only the typing. A screen that looks finished may still be wrong.
 part: What it can't see
 A model works with text. Your app lives in a hand, on a bus, on a four-year-old phone with a full disk.
 - **It doesn't feel the result.** Code for a list that stutters looks the same as code for one that doesn't. You see the difference in a trace, or with your thumb.
@@ -14,6 +18,10 @@ A model works with text. Your app lives in a hand, on a bus, on a four-year-old 
 - **It doesn't know your history.** That strange `if` prevents a crash on one device. To a model, it looks like something to clean up.
 - **It doesn't carry the consequences.** On a server you can take back a bad release in minutes. On phones, people keep the broken version until they update.
 More context and better tools shrink this list. An AI that can run your app and read a trace does better. But somebody has to give it those eyes, and decide what "good" means.
+quiz: AI wants to remove a strange `if` from old code. What do you check first?
+* Why somebody wrote it :: It may prevent a crash on one device. A model doesn't know your history.
+- Whether the code gets shorter :: Shorter isn't better if the line does an important job.
+- Whether it still compiles :: It will. That says nothing about why the line is there.
 part: Where the work moves
 Making software is a chain: decide, write, check, release, look after. If you speed up one part, work piles up in front of the next one. The slowest part, the **bottleneck**, sets the speed of the whole chain.
 film: The queue moves
@@ -87,6 +95,10 @@ part: Why it looks so right
 When a colleague writes bad code, you often see it. The names are odd, a case is missing, the formatting is off. Those signs tell you where to look closer.
 Generated code has none of them. The names are good, the comments are polite, and it compiles. A model produces what code **usually looks like**. And most examples in public show the happy path: the network works, the user taps once, and the screen stays open.
 So the errors are in what's **missing**. You can't find that by reading line by line and nodding. You need questions of your own.
+quiz: Where are the mistakes in generated code usually hidden?
+- In strange names :: The names are good. That's why the code looks so right.
+* In what's missing :: Most public examples show the happy path. You need questions of your own.
+- In lines that don't compile :: Those would be easy to find. Generated code usually compiles.
 part: Six questions
 Take them one after another. For each, point to the line that answers it.
 1. **The screen closes in the middle.** After each `await`, the screen may be gone. In Flutter, look for a `mounted` check before `setState` or `context`.
@@ -96,6 +108,10 @@ Take them one after another. For each, point to the line that answers it.
 5. **A call from outside.** Can a deep link or another app open this screen with any values? Are they checked?
 6. **The slowest phone.** Is there heavy work on the main thread, or a full-size picture for a small image?
 Add a glance at secrets: nothing private in logs or plain settings, and no password or key inside the app.
+quiz: A Pay button switches itself off after the first `await`. Is that early enough?
+* No, a second tap can come before that :: Block the button at once, before the first `await`.
+- Yes, nobody taps that fast :: People do, above all when nothing seems to happen.
+- Yes, because the server notices :: It should. But the screen mustn't invite a second payment.
 part: Two correct requests, one lost login
 Some errors aren't in any single line. Here's a common one. An app has two tokens. The **access token** goes with every request and expires soon. The **refresh token** is used only to get a new access token.
 For safety, many servers give out a new refresh token each time and accept the old one only once. If an old one appears again, it may have been stolen, so the server ends the login. Now watch what happens when two requests notice at the same moment that the access token has expired.
@@ -175,6 +191,10 @@ part: The gaps get filled
 Ask a colleague to "build a send-money screen" and they come back with questions. What's the limit? What if there's no network? The questions are annoying, and they save the project.
 An AI often doesn't ask. It fills each gap with the most common answer, and you get a complete screen. It **looks** finished, so you don't notice that twenty decisions were made without you.
 A **specification** is a description that's precise enough to check the result against. Writing one isn't paperwork before the work. Finding out what should happen is the work.
+quiz: Your request doesn't say what happens without a network. What does an AI often do?
+- It asks you. :: A colleague would. An AI often doesn't.
+- It leaves a clear gap. :: The screen looks finished, so you don't notice that something was open.
+* It decides for you. :: It fills the gap with the most common answer and doesn't tell you.
 part: Five things to write down
 - **States.** A screen isn't one picture. It's empty, loading, full, failed, offline, or blocked. Name each one, with the exact words that the user sees.
 - **Rules.** Numbers and conditions: the smallest and largest amount, how to round, who may do it.
@@ -199,6 +219,10 @@ B box 54,32 44x64 A colleague
 > x show bad; y show bad :: Somebody sent 1,000 at 23:59 and tries again at 00:01. One app allows it, the other refuses. Neither builder asked.
 > s good "00:01 Dhaka: yes"; x hide; y hide :: Now the page has an example: 1,000 at 23:59, and 1,000 more at 00:01, Dhaka time on the server, is allowed.
 > a good "server's day"; b good "server's day"; x show good "1000 allowed"; y show good "1000 allowed" :: Both builders do the same. The example left nothing to guess, and it's already a test.
+quiz: The limit is 1,000. Which examples teach the most?
+- 10 and 500 :: Both are far away from the edge, so they show nothing about it.
+* 1,000 and 1,001 :: Good examples sit at the edges, where two people could read the rule differently.
+- "Large amounts" :: That isn't an example. Everybody reads it in another way.
 part: A worked example
 Here's a short specification for "split a bill" in a wallet. It fits on one page.
 ``` Specification
@@ -261,6 +285,10 @@ An outcome needs a number, or you'll argue about feelings. Good ones for mobile 
 - the time from the tap on the icon to a usable screen
 Every number can be cheated. Remove the identity check, and more people finish sign-up, thieves included. So add a **guard**, a second number that must not get worse. "More finished sign-ups, and no more fraud."
 Some numbers have limits set by others. Google Play looks at the share of daily users who notice a crash. Above 1.09%, or 8% on a single phone model, the store may show your app to fewer people.
+quiz: You want more people to finish the sign-up. Which second number do you watch?
+- The number of screens :: It doesn't tell you whether somebody got hurt.
+- The time you needed to build it :: That's about the task, not about the outcome.
+* How much fraud there is :: Remove the identity check, and more people finish, thieves included. This guard notices it.
 part: Find the reason before the solution
 A number tells you **that** something is wrong. It doesn't tell you why. Break it into steps and look for the biggest loss. A list of steps with the number of people who reach each one is called a **funnel**.
 Then leave the numbers and look at people: watch five of them, read reviews, talk to support. The numbers show you where to look. People show you the reason.
@@ -278,6 +306,10 @@ part: Write down what you expect
 Before you build, write one sentence: "I think people leave **because** the page is empty when they return. If we keep it, the share that enters the code rises from 57% to about 75%."
 It feels strange, because you may be wrong. That's what it's for. Without it, any result can be explained afterwards. With it, you learn something either way.
 Release the change to part of the users first and compare them with the rest. This matters because numbers also move by themselves: holidays, an advertising campaign, another team's release. The group without the change shows you what would have happened anyway.
+quiz: Why do you write down what you expect before you build?
+- So that nobody can blame you afterwards :: You may well be wrong. That's part of it.
+* So that you learn something either way :: Without it, any result can be explained afterwards.
+- So that the number goes up :: Writing doesn't move it. It tells you what to look at.
 part: A worked example
 You own "payments succeed at the first try" in a wallet. Today it's 91%. The guard: double payments stay at zero.
 1. **Look.** You group the failures. A third of them are timeouts, mostly on older phones.
