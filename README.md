@@ -8,9 +8,9 @@ Three visual maps of what an engineer needs beyond writing code.
 | **[Mobile engineer](https://saif64.github.io/engineer-map/mobile-engineer/)** | How phones work, smooth screens, concurrency, architecture, offline, security, quality, releases, system design, AI, and what’s under Flutter | 101 | 57, around the wallet’s phone app |
 | **[Security Lab](https://saif64.github.io/engineer-map/security-engineer/)** | Ethical testing and defense with a fictional wallet, from scope to a final incident report | 60 | 60 rooms in 12 modules |
 
-- **Map:** bold topics are the core path, dotted ones go deeper.
-- **Lesson:** something to play with first, then an explanation, what AI usually gets wrong, a task, a self-test and sources. On the mobile map, every lesson teaches its whole topic on the page, with numbered picture stories, a worked example and common mistakes.
-- **Path** groups numbered topics into stages with a practical deliverable.
+- **Map:** a tree of every topic. Numbered topics are the core path, the others are optional. Tap one to see what it's about and open its lesson.
+- **List:** the same topics in order, in stages. Each stage ends with something to build, break and prove.
+- **Lesson:** short comic pages you swipe or click through, with pictures made from the words, things to play with and small games. Then what AI usually gets wrong, a task, a self-test and sources. On the mobile map, every lesson teaches its whole topic on the page, with a worked example and common mistakes.
 - **Security Lab** has a guided trace and a fictional evidence exercise in every room. Choose **Start room 01** on the overview. Use the hints or the walkthrough after an incorrect answer. In rooms with a control simulator, keep the legitimate cases working while blocking unsafe cases. Each room saves its completion level. Individual answers and switches reset when you leave the room.
 
 The mobile map puts Android and iOS side by side, and has one branch on how Flutter works inside. Progress stays in your browser, for all three maps together. The phone button in the top bar makes a link that carries it to another device.
