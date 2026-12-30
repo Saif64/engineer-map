@@ -204,7 +204,7 @@ function pathPage() {
       el('h1', { tabindex: '-1' }, MAP.title),
       el('p', {}, MAP.intro),
       MAP.others.map(m => el('p', {}, m.line + ' ', el('a', { href: m.href + '#/path' }, m.name), '.')),
-      el('ol', { class: 'how' }, [['eye', 'Look', 'Play the visual first. Guess each step before you press next.'], ['book-open', 'Read', 'Take your time. The sources at the end are only for when you want more.'], ['hammer', 'Build or break', 'Do the task. This is where it sticks.'], ['circle-help', 'Explain', 'Answer without looking. If you can’t explain it, it isn’t yours yet.']]
+      el('ol', { class: 'how' }, [['eye', 'Look', 'Start with the visual. Take one step at a time, and guess what comes next.'], ['book-open', 'Read', 'Take your time. The sources at the end are only for when you want more.'], ['hammer', 'Build or break', 'Do the task. This is where it sticks.'], ['circle-help', 'Explain', 'Answer without looking. If you can’t explain it, it isn’t yours yet.']]
         .map(([i, a, c]) => el('li', { html: `${icon(i)}<b>${a}</b><span>${c}</span>` })))),
     ...STAGES.map((s, i) => {
       const list = core.filter(t => t.stage === i + 1), done = list.filter(t => level(t.id) === 2).length;

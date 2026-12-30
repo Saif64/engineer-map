@@ -20,7 +20,7 @@ After a rebuild, an element holds its old widget and gets a new one. It asks: **
 - **Yes:** the element stays, with its state. Only its description is replaced.
 - **No:** the element is removed, its state is destroyed, and a new one starts from zero.
 A **key** is a name tag that you give to a widget. Without one, both keys are empty, so they count as equal. Then only the position and the type decide.
-In a list of children, that goes wrong when rows of the same type change places. The film shows why.
+In a list of children, that goes wrong when rows of the same type change places. The pictures show why.
 film: The tick that stays behind
 W box 2,4 40x92 Widgets
 E box 58,4 40x92 Elements

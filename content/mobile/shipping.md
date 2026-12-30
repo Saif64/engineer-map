@@ -627,7 +627,7 @@ d chip 68,72 26x18 campaign
 > f good "flag: on"; d good :: Team B changes one value on its server. The code was already on the phones.
 > r dim; a dim :: Review takes as long as it takes. Tie your date to a switch that you own, not to somebody else's decision.
 part: Separate shipping from starting
-The film shows the most useful habit here. **Shipping** puts the code on phones. **Starting** lets people use it. A [[mflag|feature flag]] separates the two, and then a rejection costs you nothing but some work.
+The pictures show the most useful habit here. **Shipping** puts the code on phones. **Starting** lets people use it. A [[mflag|feature flag]] separates the two, and then a rejection costs you nothing but some work.
 Be open about it. A flag that hides something from the reviewer breaks the rules, and it can cost you the account. Write in the review notes what's switched off, and how to see it.
 part: A worked example
 A wallet wants to sell a "gold" membership with special icons, and to add bus tickets.

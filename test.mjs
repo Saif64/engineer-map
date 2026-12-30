@@ -65,7 +65,7 @@ assert.equal(ids.size, topics.length, 'topic ids are unique across all maps, bec
 assert(topics.every(t => /^[a-z0-9]{2,12}$/.test(t.id)), 'ids fit the progress link');
 assert.deepEqual(Object.keys(sims).filter(n => !topics.some(t => t.visuals.some(v => v.name === n))), [], 'every simulator is used');
 
-// Films are written as text, so nobody sees a mistake until it plays. Sizes are for the smallest stage: 316 by 211 px on a phone.
+// Films are written as text, so nobody sees a mistake until the page draws it. Sizes are for the smallest stage: 316 by 211 px on a phone.
 const problems = new Set(), film = (ok, text) => ok || problems.add(text); // all at once, so they can be fixed in one go
 function checkFilm({ title, items, scenes }, id) {
   const say = (i, text) => `${id}: film "${title}", scene ${i + 1}: ${text}`;

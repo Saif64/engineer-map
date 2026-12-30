@@ -9,7 +9,7 @@ Three visual maps of what an engineer needs beyond writing code.
 | **[Security Lab](https://saif64.github.io/engineer-map/security-engineer/)** | Ethical testing and defense with a fictional wallet, from scope to a final incident report | 60 | 60 rooms in 12 modules |
 
 - **Map:** bold topics are the core path, dotted ones go deeper.
-- **Lesson:** something to play with first, then an explanation, what AI usually gets wrong, a task, a self-test and sources. On the mobile map, every lesson teaches its whole topic on the page, with short animated films, a worked example and common mistakes.
+- **Lesson:** something to play with first, then an explanation, what AI usually gets wrong, a task, a self-test and sources. On the mobile map, every lesson teaches its whole topic on the page, with numbered picture stories, a worked example and common mistakes.
 - **Path** groups numbered topics into stages with a practical deliverable.
 - **Security Lab** has a guided trace and a fictional evidence exercise in every room. Choose **Start room 01** on the overview. Use the hints or the walkthrough after an incorrect answer. In rooms with a control simulator, keep the legitimate cases working while blocking unsafe cases. Each room saves its completion level. Individual answers and switches reset when you leave the room.
 
