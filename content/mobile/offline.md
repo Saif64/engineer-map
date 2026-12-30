@@ -17,6 +17,10 @@ part: The places and their promises
 - **Files.** Your private folder. It stays until your app is removed or its data is cleared. Good for pictures and documents.
 - **Cache folder.** The system may empty it when the phone runs short of space. Put only things there that you can download again.
 - **Keystore and Keychain.** The iOS Keychain stores small secrets, encrypted. The Android Keystore holds only **keys**. You use such a key to encrypt a secret, and then keep the encrypted text in a normal file.
+quiz: Where do you save a list of thousands of payments?
+- In the settings store :: It's loaded as a whole. That's good for ten choices and bad for a thousand records.
+* In a database :: It finds one record among thousands without reading them all.
+- In the cache folder :: The system may empty it when the phone runs short of space.
 part: Changes that belong together
 A payment changes two things: the balance goes down, and the list gets a new line. Your app can be killed at any moment, also between those two writes.
 A **transaction** is a group of changes that the database treats as one. Until you say `COMMIT`, nothing counts. If the app dies before that, the database finds the unfinished work at the next start and undoes it.
@@ -34,6 +38,10 @@ m chip 60,68 32x18 no payment
 > P bad "killed" :: Now the system ends the app, before the second write.
 > P plain "opens again"; b bad; l bad :: On the left, 25 is gone and no payment explains it. The two files can't know about each other.
 > c good "balance 100"; m good :: On the right, the transaction was never committed. The database undoes the first write, and both sides agree again.
+quiz: A payment changes the balance and the list. How do you make sure that both changes happen or neither does?
+* Write both in one database transaction :: Until `COMMIT`, nothing counts. After a crash, the unfinished work is undone.
+- Write two files, one right after the other :: The app can be killed between them, and neither file knows about the other.
+- Write the balance twice, to be safe :: The list can still be missing. Two writes only belong together inside a transaction.
 part: Who might read it
 Your private folder is closed to other apps. That's the [[mproc|sandbox]]. But files can still leave the phone in a **backup**, and someone with full control of the phone can open them.
 So treat secrets separately. A login token goes into the Keychain, or is encrypted with a Keystore key. On iOS, also choose **when** an item can be read, for example only while the phone is unlocked, and only on this device. On Android, exclude secret files from backup.
@@ -103,6 +111,10 @@ The first idea is often an `if`: with network, ask the server, otherwise read th
 The better design has one source. **The screen reads only from the local database.** It also watches it: when a row changes, the screen redraws. Room, SwiftData and Flutter's `drift` can all report changes like that.
 The network gets a smaller job. It fetches news and writes it into the database. It never talks to the screen. So being offline isn't a special case. It only means that no news arrives.
 This is what people mean by a **single source of truth** in an app: one place that every screen believes. The server is still the owner of the data. The database is what the phone knows about it.
+quiz: Where does the screen get its data when there's a network?
+* From the local database, as always :: The network only writes news into it. So being offline isn't a special case.
+- From the server :: Then it has two sources, and your users find the errors in the one you rarely test.
+- From whichever answers first :: Then the same screen behaves differently from day to day.
 part: Show first, then refresh
 Now the order becomes simple. Show the saved copy at once. At the same time, ask for a fresh one. When it comes, write it, and the screen follows.
 The name for this comes from the web: **stale while revalidate**. "Stale" means older than you'd like. "Revalidate" means checking whether it's still right. In HTTP, a server can allow it for a limited time with a header.
@@ -126,6 +138,10 @@ Save the time of the last **successful** refresh next to the data. Then decide f
 - **Old, but useful:** show it, refresh, and write "updated 3 hours ago".
 - **Too old to act on:** show it if it helps, but block the action until the server has answered.
 The last group is about decisions that can't be undone, such as paying, or booking a seat. There, the saved value is only information. The server checks the real one at the moment it counts.
+quiz: The saved balance is an hour old, and someone wants to pay. What do you do?
+- Pay, because the balance looks high enough :: It may have been right an hour ago. It's only information.
+- Hide the balance :: It still helps, as long as its age stands next to it.
+* Show it with its age and let the server check :: The server knows the real value at the moment it counts.
 part: A worked example
 The payment list of a wallet, with Flutter. The repository, the class that owns this data, has two functions.
 ``` Dart, shortened
@@ -198,6 +214,10 @@ part: Two writes that must not part
 The app needs to remember two things: the change, so the screen can show it, and the fact that it still has to be sent. The second one is an entry in the **outbox**, a table with everything that's waiting to leave.
 Write both in **one local transaction**, a group of changes that happens completely or not at all. If you save only the change, a crash leaves something on the screen that the server never hears about. If you save only the entry, the server learns about something the screen doesn't show.
 Afterwards, a separate piece of code, the **worker**, takes the oldest entry, sends it, waits for the confirmation, and only then deletes it. The order matters. Delete before the confirmation, and a crash loses the change.
+quiz: When does the worker delete an entry from the outbox?
+- Just before it sends it :: If the app crashes then, the change is lost.
+- As soon as it has left the phone :: Sent isn't received. The connection may have broken on the way.
+* After the server confirms it :: Until then, the entry is the only proof that something still has to be sent.
 part: The answer that never came
 Now the hard part. The worker sends a payment, and the connection breaks. Did the server get it? The phone can't know. "It never arrived" and "it arrived and the answer was lost" look exactly the same.
 The only safe thing is to send it again. So the server must be able to notice a repeat. The app creates a random id **once**, when the person taps, and saves it in the outbox entry. Each attempt carries the same id. If the server already knows it, it does nothing new and repeats its first answer.
@@ -219,6 +239,10 @@ part: Who wakes the worker
 Your app may not be running when the network returns. On Android, `WorkManager` stores a job, can wait for a network, and still runs it after a restart of the phone. On iOS, you ask with `BGTaskScheduler`, and the system decides if and when. There's no guarantee.
 So also start the worker each time the app opens. And make sure that only one runs at a time, or two workers will send the same entry.
 Then there are failures. A **temporary** one, such as no network or a busy server, deserves another try, with longer pauses each time. A **final** one, such as "this account is closed", will never succeed. Mark it as failed, tell the user, and go on with the next one. Otherwise a single bad entry blocks everything behind it.
+quiz: The server says "this account is closed" to the first entry. What does the worker do?
+* Mark it as failed and go on :: The answer is final, so tell the user. Trying again would only block everything behind it.
+- Try again with longer pauses :: That's right for a busy server. This answer will never change.
+- Delete it quietly :: Someone was told "saved". They have to hear that it didn't work.
 part: A worked example
 A person renames a contact twice and then sends 25, all in a tunnel. The outbox now holds this:
 ``` Outbox, oldest first
@@ -291,12 +315,20 @@ v chip 69,56 26x18 version 4
 > b 38,60 hot "based on 4" :: Now phone B sends a new number. It's also based on version 4.
 > b bad "refused"; v hot :: The server is at 5. Accepting blindly could wipe out A's name, so it refuses and returns the current record.
 > b 5,70 good "merge, resend"; v plain :: Phone B puts its number into version 5 and sends that. Both changes survive.
+quiz: Your phone sends a change "based on version 4", but the server already has version 5. What happens?
+- The server takes your change, because it came last. :: Then the other person's work would disappear without a message.
+* The server refuses and sends the current record. :: Now the app knows that there are two sides, and can decide.
+- The server drops the record. :: Nothing is lost. Version 5 stays as it is.
 part: Four ways to decide
 - **Last write wins.** Take whichever arrives last. Fine when losing one side doesn't hurt, as with "dark mode".
 - **Merge by field.** She changed the name, he changed the number. Compare both with the common starting version, and keep both changes. It fails when both changed the same field.
 - **Send the operation.** Don't send the result, "the counter is 150". Send what happened: "add 50". Operations from two phones can both be applied. Each one needs its own id, so that a repeat isn't counted twice.
 - **Ask a person.** Show both versions and let them choose.
 You choose by **type of data**, not once for the whole app. And it's a product decision. The question "whose work may disappear?" isn't a technical one.
+quiz: Two phones each raise the same counter while offline. What should they send?
+- The new total on each phone :: "Set to 150" and "set to 130" can't both count.
+- The time of the change :: Phone clocks can be wrong, and the time doesn't say what happened.
+* What happened, such as "add 50" :: Both operations can be applied. Each needs its own id, so a repeat isn't counted twice.
 part: Deleting, and the trouble with clocks
 Suppose phone A deletes a contact while phone B is offline. If the server just removes the row, B still has it. At the next sync, B reports a contact that the server doesn't know, and it comes back from the dead.
 So the server keeps a small mark: "contact 8 was deleted, in version 6". It's called a **tombstone**. B sees it and deletes its own copy too.
@@ -352,6 +384,10 @@ part: Small numbered steps
 The file carries a number, its schema version. In SQLite it's called `user_version`, and libraries such as Room keep it up to date for you. The app compares that number with the one it needs.
 You don't write "from any old version to the newest". You write one step per change: 3 to 4, 4 to 5. A phone runs every step it's missing, in order.
 That gives you a firm rule: **never change a step after it was published**. Some phones already ran the old text and won't run it again. If a step was wrong, repair it with a new one.
+quiz: A step that you published last month has a mistake. How do you repair it?
+- Correct the old step :: Some phones already ran the old text and won't run it again.
+* Add a new step :: Every phone runs the steps it's missing, so all of them get the repair.
+- Delete the database and start over :: That deletes things that existed only on that phone.
 part: All or nothing
 The app can be killed during a migration too. Or an old row breaks a rule that you never thought of. A half-changed file would fit neither the old code nor the new code.
 So the steps run in a **transaction**: the changes and the new version number count together, or not at all.
@@ -368,6 +404,10 @@ c chip 58,70 38x18 commit
 > t hot; r good "last: Uddin" :: Step two takes the last name out of each name. The first row is fine.
 > e bad; t bad "step fails" :: Then comes an old row with an empty name. The new rule forbids that, and the step fails.
 > c dim "no commit"; s plain; r plain "Rahim Uddin"; e plain; v good "version 3" :: Everything is undone, the first step too. The file is complete and old, and a repaired app can try again.
+quiz: The app is killed in the middle of a migration. What does the database look like at the next start?
+* Like before the migration :: The steps ran in a transaction, so half a change doesn't count.
+- Half changed, with some new parts :: That file would fit neither the old code nor the new code. The transaction prevents it.
+- Empty :: Unfinished work is undone. The old data stays.
 part: Which changes are cheap
 Adding a column is quick: SQLite only notes it in the schema. If the column may not be empty, it needs a default value, because the old rows have none.
 Changing the type of a column isn't possible with a single command. You create a new table, copy the rows, delete the old table and rename the new one.
