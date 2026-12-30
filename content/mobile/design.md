@@ -35,6 +35,10 @@ part: Steps one and two: goals and limits
 4. **Size:** how many users, how many items each, how large is one item?
 5. **Never:** what may not happen? A lost note? A double payment?
 If nobody can answer, assume and say it: "I assume a bad network and phones with 4 GB of memory. Stop me if that's wrong." An assumption said out loud can be corrected.
+quiz: Nobody can tell you how old the phones are that must work. What do you do?
+- Leave the question out :: Then the design hides an assumption that nobody can correct.
+* Assume something and say it out loud :: "Stop me if that's wrong." Now somebody can.
+- Wait until somebody finds out for you :: You'd stand still. An assumption can be changed later.
 part: Step three: one drawing
 Now draw five to eight boxes. For a phone app they're nearly always the same ones: the **screens**, the **state** behind them, the **local database**, the part that **syncs**, the **server API** and a **push** that wakes the app. Write on each arrow what travels along it: "changes since number 118", not "data".
 Then test the drawing with one question for each fact: **who owns it?** The balance belongs to the server, and the phone has a copy. A half-written note belongs to the phone until it's sent. If two boxes own the same fact, they'll disagree one day. It's [[mstate|one owner for each fact]] again, for a whole system.
@@ -64,6 +68,10 @@ V icon:server 68,16 26x26 notes
 > 2 show good; e 69,44 hot; x "answer lost here?" :: Stop three. The server has the change, but its answer never arrives. The phone will send it again. Third line.
 > 3 show good; x "tablet changed it too?" :: Stop four. With an id, the server recognizes the second copy. But the tablet changed the same note. Fourth line.
 > 4 show good; e good; x hide :: Four stops, four decisions. You didn't have to know them before. You found them by breaking the path.
+quiz: You take one path in depth. Which one?
+- The one that's used most often :: Often used doesn't mean dangerous. Look for the path with the worst mistakes.
+- The one that you know best :: Then you find what you already knew.
+* The one where a mistake hurts most :: Walk along it from the tap to the server and break it at each step.
 part: Step five: how will you know?
 A design isn't finished when it works on paper. Say three more things:
 - **How you prove it:** a test with a fake network for the path you just broke.
@@ -149,6 +157,10 @@ D box 6,42 50x48 Disk
 > A hot "app opened again"; k hot "7f3a unknown" :: The disk still knows. "Sending" without an answer becomes "unknown". The app doesn't guess.
 > k plain; r show hot "any news of 7f3a?" :: It asks about the key. It doesn't send a new payment.
 > A good "Paid 200"; k good "7f3a paid"; r good "paid, 14:02" :: Now it's certain. One line on the disk carried the payment across the crash.
+quiz: The app writes "sending" to the disk. When does it do that?
+* Before it sends the request :: If the app is killed a moment later, the disk still tells the story.
+- After the request has left :: Then the money may move while the phone has no memory of asking.
+- When the answer arrives :: The answer may never arrive.
 part: Getting out of unknown
 Unknown isn't a place to stay. The app asks: "What about 7f3a?" Asking only reads, so it's safe any number of times. There are four outcomes:
 - **"Paid."** Save it, then show it.
@@ -169,6 +181,10 @@ u chip 4,38 30x18 7f3a unknown
 > b dim; c show hot; u 4,52 hot "send 7f3a again" :: Or the request never arrived. Send it again with the same key, so it can't count twice.
 > c dim; d show hot; u 4,76 hot "still unknown" :: Or silence again. Then nothing changes. The phone waits a little longer and asks once more.
 > a good; b bad; c plain; d plain; u 4,38 plain "7f3a unknown" :: None of these four guesses. That's why nobody pays twice and nobody sees a false "paid".
+quiz: The app asks about a payment, and the server has never heard of it. What now?
+- Show "failed" :: The person would pay again, and the first request may still be on its way.
+- Send it again with a new key :: If the first request still arrives, the money moves twice.
+* Send it again with the same key :: However many of them arrive, the server books this key only once.
 part: What the server must do
 The phone belongs to its owner, so its word isn't worth money. The server checks everything again:
 - **Book the key together with the money.** Both go into one database transaction, which means that either both are stored or neither is. If the key exists already, return the old result and move nothing.
@@ -273,6 +289,10 @@ f fill 8,73.5 32x10 post 55
 > c plain; d plain; e plain; j hide; k hide; l hide; i hot :: Again, with a cursor. The app doesn't say a row number. It says "after post 58".
 > i plain; d hot; e hot; f hot; j show good "post 57"; k show good "post 56"; l show good "post 55" :: The answer continues exactly there. What happens at the top doesn't matter to a bookmark.
 > d plain; e plain; f plain; n hot :: And post 61? The app hears about it separately, and shows "1 new" at the top.
+quiz: A new post arrives while you read page 1. You ask for page 2 by its number. What do you see?
+* A post you've already seen :: Every row moved down by one, so the old row 20 is now row 21.
+- Everything as it should be :: Only if nothing changes at the top. A feed grows there all day.
+- An empty page :: The posts are still there. They just stand in other places.
 part: Reading it: the screen never waits for the network
 The screen reads from the **local database** and from nothing else. The network writes into the same database, and the screen follows by itself. So yesterday's 20 posts are there at once, also in a tunnel, and there's only one path to test.
 On Android, the Paging library has this shape built in: the list reads from the database, and a part called `RemoteMediator` fetches more when the database runs out. On iOS and in Flutter, you build the same shape with a database that can be observed.
@@ -300,6 +320,10 @@ The row under someone's eyes stays where it is. New posts go into the database, 
 - **Rows in memory.** Paging libraries can drop pages that are far away.
 - **Pictures**, in memory and on disk, each limited in bytes.
 - **Mobile data.** Smaller pictures, and no videos that start by themselves.
+quiz: Someone is reading, and 12 new posts arrive. What does the screen do?
+- Show them at the top at once :: Everything would move, and the finger lands on the wrong thing.
+- Throw them away :: They belong in the database. Only the screen waits.
+* Show a small button: "12 new" :: The row under someone's eyes stays where it is, and the person decides when to jump.
 part: A worked example
 Is the design affordable? Let's calculate for one busy reader, with example numbers: 20 openings a day, 30 posts each, one picture of 150 KB per post.
 1. **Everything fresh:** 20 × 30 × 150 KB is 90 MB per day, or 2.7 GB per month. That can be somebody's whole data plan.
@@ -382,6 +406,10 @@ C box 2,44 96x54 The chat
 > a 10,57 good "118 Mina: Lunch?"; b 10,71 good "119 Omar: Yes" :: Sorted by the server's number, it's right. The server counts in the order in which messages reach it, the same for everyone.
 > a plain; b plain; w show hot :: Mina writes "Where?" It has no number yet, so on her phone it stands at the end and waits.
 > a 10,46 hide; b 10,57; x show hot; w good "121 Mina: Where?" :: Omar's message reached the server first and became 120. Hers is 121. Now both phones show the same list.
+quiz: What decides the order of the messages in a chat?
+- The time on the sender's phone :: Phone clocks are wrong, and people change them by hand.
+* The number that the server gives :: One server hands out the numbers for a chat, so everyone sees the same order.
+- The id from the phone :: It only answers "is this the same message?".
 part: Closing the gaps
 While the app is open, it holds a **WebSocket**: a connection that stays open, so the server can send at any moment without being asked. On a phone, that connection dies often. The network changes, the system freezes the app in the background, or a mobile network silently drops a quiet connection. The app sends a small "ping" now and then to notice it.
 When the app is closed, there's no connection at all. The server asks Apple or Google to deliver a **push**. Pushes can be late, merged or lost, so the push isn't the message. It only says "look".
@@ -403,6 +431,10 @@ d fill 60,17 32x11 118 Hello
 > p plain; q show hot :: The app looks at its own list and asks for everything after 118. It doesn't need to know what the push was about.
 > q plain; p hide; e show good; f show good :: Both messages arrive, in order. The lost push did no harm.
 > q good "Omar has up to 120" :: Then the phone confirms with one number. It covers all messages before it too, and Mina sees two ticks.
+quiz: Three pushes got lost, and the fourth one arrives. How does the app get all four messages?
+* It asks for everything after its last number. :: "What comes after 118?" always has the full answer.
+- It asks for the message in the push. :: Then it gets one message and never learns about the other three.
+- The lost pushes come again. :: Nobody promises that. A push isn't the message.
 part: Three ticks are three facts
 - **Sent:** the server has it and gave it a number. That's the first tick.
 - **Delivered:** a device of the other person has stored it.
