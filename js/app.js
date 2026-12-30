@@ -110,7 +110,7 @@ function lessonPage(t) {
     el('header', { style: `--h:${b.hue}` },
       el('p', { class: 'crumb', html: `<a href="#/${overview ? 'map' : ''}"><i>${icon(b.icon)}</i>${b.name}</a> <span>${t.stage ? `Stage ${t.stage}, lesson ${core.indexOf(t) + 1} of ${core.length}` : 'Optional'}</span>` }),
       el('h1', { tabindex: '-1' }, t.title),
-      t.parts.length > 0 && el('details', { class: 'contents' }, el('summary', {}, 'In this lesson', el('span', { html: icon('chevron-down') })),
+      t.parts.length > 0 && el('details', { class: 'contents', open: matchMedia('(min-width: 1240px)').matches }, el('summary', {}, 'In this lesson', el('span', { html: icon('chevron-down') })),
         el('ol', {}, contents.map(h => el('li', {}, el('button', { onclick: () => h.scrollIntoView({ behavior: 'smooth' }) }, h.textContent)))))),
     article,
     el('footer', {}, el('h2', {}, 'How well do you know it?'), status,

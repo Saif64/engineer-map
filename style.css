@@ -438,3 +438,15 @@ dialog h2 { font-size: 24px; margin-bottom: 10px; }
   .panels .screen { margin-left: -42px; max-width: none; }
   .stage.overview { max-width: 900px; margin-inline: auto; }
 }
+/* very wide screens: the list of sections stays in view on the left */
+@media (min-width: 1240px) {
+  main.lesson:has(.contents) { max-width: 1560px; display: grid; grid-template-columns: 250px minmax(0, 1fr); column-gap: 56px; align-items: start; }
+  .lesson:has(.contents) header { display: contents; }
+  .lesson:has(.contents) > *, .lesson:has(.contents) header > * { grid-column: 2; width: 100%; }
+  .lesson header > :not(.contents) { max-width: var(--text); margin-inline: auto; }
+  .lesson header .contents { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 84px; margin: 0 0 -60px; background: none; border-radius: 0; }
+  .lesson header .contents summary { padding: 0; }
+  .lesson header .contents ol { padding: 0; list-style: none; border-left: 2px solid var(--rule); max-height: calc(100dvh - 172px); overflow-y: auto; }
+  .lesson header .contents button { padding: 6px 14px; min-height: 36px; font-size: 15px; line-height: 1.3; text-decoration: none; color: var(--soft); width: 100%; }
+  .lesson header .contents button:hover { color: var(--ink); }
+}
