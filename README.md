@@ -10,7 +10,7 @@ Three visual maps of what an engineer needs beyond writing code.
 
 - **Map:** a tree of every topic. Numbered topics are the core path, the others are optional. Tap one to see what it's about and open its lesson.
 - **List:** the same topics in order, in stages. Each stage ends with something to build, break and prove.
-- **Lesson:** one page in reading order, with a list of its sections at the top, numbered picture stories, things to play with and quick questions. Then what AI usually gets wrong, a task, a self-test and sources. On the mobile map, every lesson teaches its whole topic on the page, with a worked example and common mistakes.
+- **Lesson:** one page in reading order, with a list of its sections at the top (beside the lesson on wide screens), numbered picture stories, things to play with and quick questions. Then what AI usually gets wrong, a task, a self-test and sources. On the mobile map, every lesson teaches its whole topic on the page, with a worked example and common mistakes.
 - **Security Lab** has a guided trace and a fictional evidence exercise in every room. Choose **Start room 01** on the overview. Use the hints or the walkthrough after an incorrect answer. In rooms with a control simulator, keep the legitimate cases working while blocking unsafe cases. Each room saves its completion level. Individual answers and switches reset when you leave the room.
 
 The mobile map puts Android and iOS side by side, and has one branch on how Flutter works inside. Progress stays in your browser, for all three maps together. The phone button in the top bar makes a link that carries it to another device.
