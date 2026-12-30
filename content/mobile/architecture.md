@@ -47,6 +47,10 @@ class Inbox extends ChangeNotifier {
 - `notifyListeners()` tells the readers to look again. State libraries differ mostly in this step.
 Kotlin does the same with a private `MutableStateFlow` that's shown to others as a `StateFlow`. SwiftUI does it with a private `@State` in the owner, and a plain `let` in the views that only read.
 Is computing too slow, for example for 20,000 payments? Then keep the result, but tie it to its inputs, so that a new input throws the old result away. In Compose that's `remember(payments) { total(payments) }`. It's still a derived value, and now the tool guards it.
+quiz: Where do you store the number of unread messages?
+- In the header, which shows it :: Then every piece of code that changes the list has to remember the header as well.
+* Nowhere. You count them in the list. :: The list is the fact. A number computed from it can't disagree with it.
+- In the list and in the header, to be safe :: Two copies drift apart as soon as one piece of code forgets one of them.
 part: Where should the owner live?
 Put the fact in the **lowest place that's above everyone who needs it**. Apple and Android both give this rule for their own toolkits.
 If it sits too low, a neighbour can't reach it and makes a copy. If it sits too high, code that has nothing to do with it can change it, and it lives longer than it should.
@@ -66,6 +70,10 @@ a chip 4,72 40x18 amount 50
 > a hide; c hide; u show hot :: So move the fact up, to the closest place that's above both. There's one amount again.
 > u plain; a show good "shows 80"; c show good "checks 80" :: The field and the button are handed the value. Neither of them stores it.
 > a hot "typed 90"; u hot "amount 90"; c "checks 90" :: Typing asks the owner for a change. The owner changes, and everyone below sees the same number.
+quiz: Several screens show the balance. Where does it belong in your app?
+- In the home screen :: The other screens can't reach it there, so they make copies.
+- In each screen that shows it :: Then several places can disagree about one fact.
+* In a repository above all of them :: That's the lowest place above everyone who needs it.
 part: How long does it live?
 The third question is the lifetime, and each owner answers it by where it is. A value in a widget goes away with the widget. A value in the screen's logic goes away with the screen. A value in a repository lives until the process ends, and only a value on disk survives that. More on this in [[mdeath|process death and saved state]].
 Two typical bugs are lifetimes that don't fit. A half-typed form that's gone after a phone call lived too short. A user's name that's still there after logout lived too long.
@@ -160,6 +168,10 @@ t chip 53,70 42x18 editing 50
 > e show bad "send 50" :: The finger was faster than the drawing. A second tap is already on its way.
 > e "ignored"; L hot :: In the state "sending", this event makes no sense. The logic keeps the state as it is. One payment, not two.
 > e hot "server: yes"; t good "sent"; b plain "done" :: The server's answer is an event too. It takes the same road as a finger.
+quiz: Someone taps Send. What should the screen itself do?
+* Report "Send was tapped" :: An event is a report, not an order. The logic decides what follows.
+- Turn the button off and show a spinner :: Then buttons change the screen directly, and soon nobody knows how it got that way.
+- Change the state to "sending" :: The screen only reads the state. The logic makes the next one.
 part: Why the state is replaced and never edited
 In step 4 the logic doesn't change the old state. It makes a **new object** and leaves the old one alone. An object that never changes after its creation is called **immutable**.
 That's cheap: a few small fields per change. You get three things for it.
@@ -189,6 +201,10 @@ r icon:refresh-cw 60,58 28x36 Turn
 > r hide; t plain; m hot; S "Screen" :: Again, with one more step. The state has a message, and the screen shows it.
 > e show hot; m plain; t dim "no message" :: The screen reports that the message was shown. The logic takes it out of the state.
 > e hide; m hide; r show hot; S "New screen" :: The phone may turn as often as it likes. There's no message in the state, so none comes back.
+quiz: You put the message "Sent" into the state and leave it there. What happens?
+- It's never shown. :: It is shown. The trouble comes afterwards.
+- It disappears by itself. :: It may leave the screen, but it stays in the state.
+* It's shown again later. :: Every new drawing still carries it. So the screen reports "shown", and the logic removes it.
 part: A worked example
 Here's the whole logic of a small send form. First, everything that can **be**:
 ``` Dart
@@ -289,6 +305,10 @@ Every screen that loads data can be in one of five states:
 - **Content:** the data, fresh.
 - **Old content:** data from before. The refresh is still running, or it failed.
 Empty and error look alike in code, because the list has no entries in both. For the user they're opposites. "You have no payments" after a failed load is a wrong statement about their money.
+quiz: The app starts, and the first load is still running. What does the payment list say?
+- "You have no payments" :: That's a claim about their money, and nobody has looked yet.
+* That it's loading :: Before the first answer, that's the honest state.
+- That something went wrong :: Nothing has failed so far.
 part: Three switches, eight combinations
 The usual way to store this is three fields: `isLoading`, `error` and `data`. Each can be on or off, so there are 2 × 2 × 2 = 8 combinations. The screen has a sensible picture for only some of them. What should it draw if all three are on?
 Nobody writes that combination on purpose. It appears when one piece of code forgets one field.
@@ -352,6 +372,10 @@ n text 55,19 40x13 updating
 > A bad :: The user only wanted to check what they sent to Ana. In app A that's impossible now, although the phone knew the answer.
 > A plain; f hot; B good :: In app B it's right there. The small line tells them that newer payments may be missing.
 > n good "up to date"; f plain; x hide; m show "up to date"; a show; b show; c show :: Back in the network, both are the same. The difference was the tunnel, and people spend a lot of time in tunnels.
+quiz: Yesterday's list is on the screen, and the refresh fails. What do you show?
+- An error screen :: It takes away something useful that they already had.
+- An empty list, because the old one may be wrong :: "Empty" would be a wrong statement. There are payments.
+* The old list, its age and a way to try again :: An error adds a note. It replaces nothing that's useful.
 part: What a good error says
 An error message has to answer three questions: What happened? Is my money or my work safe? What can I do now?
 - **Bad:** "Something went wrong (500)."
@@ -472,6 +496,10 @@ d fill 71,68 25x20 database
 > i plain; d good "save() with SQL" :: The data layer provides exactly that. It knows the domain's words and the database's words.
 > p 71,42 hot; i good :: When the app runs, the payment still travels outward. The rule just doesn't know where it ends up.
 > A "Test"; d plain "list in memory"; r good :: In a test, a simple list takes the place of the database. The rule can't tell the difference.
+quiz: A business rule has to save a payment. How does it do that without knowing the database?
+- It asks the screen to save it. :: The screen shows data and takes touches. The domain shouldn't even know that it exists.
+* It describes what it needs, and the data layer does it. :: The interface belongs to the domain. The call goes outward, and the knowledge points inward.
+- It can't, so the rule moves into the data layer. :: Then the rule depends on how things are stored, and you can't test it on its own.
 part: Translate at the border
 Back to the fourteen files. The cure is to have two descriptions of a payment. One is the server's, with its names. The other is yours, with the names and types that your app wants. One function translates:
 ``` Dart
@@ -507,6 +535,10 @@ f fill 55,80 40x13 receipt
 > t plain; v bad "server: value"; w bad "server: value" :: The server team renames the field.
 > a bad; b bad; c bad; t bad :: On the left, everything breaks. On the right, only the translator does.
 > v plain; w plain; a good "list: value"; b good "details: value"; t good "value = amount" :: On the right, one line is changed and it's done. On the left, somebody fixed two places and missed the receipt.
+quiz: The server renames `amt` to `value`. How many places should you have to change?
+* One: the function that translates its answer :: Behind that function, nobody has heard of the server's names.
+- Every screen that shows an amount :: Then your screens know how the server spells things, and you'll miss one.
+- None, the app finds the new name by itself :: Something has to read `value` from now on. That's the job of one function.
 part: How many layers do you need?
 Each line has a price: one more file, one more name, one more jump while reading. Android's guide asks for at least two layers, screen and data. It calls the domain layer optional. Flutter's guide recommends it only for apps with complex rules.
 A layer earns its place when you can name a change that it made cheap. If a class only takes a call and passes it on, it's a toll booth. Add a domain layer when the same rule is needed on two screens, or when a screen's logic is getting too big to test.
