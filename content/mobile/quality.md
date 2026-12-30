@@ -18,6 +18,10 @@ expect(await wallet.balance(), 900);
 ```
 The first line asks: "did the code call `save` exactly once?" If you later save in two smaller steps, it turns red, although no user is hurt. If the code saves the wrong amount, it stays green. The second line asks what the user would ask: "I had 1,000 and sent 100. Do I have 900?"
 So check **behaviour**: what goes in, what comes out, what the screen shows, what is stored and what is sent.
+quiz: You test a payment of 100 from a balance of 1,000. What do you check?
+* That the balance is 900 :: That's what the user would ask. It holds however the code is written.
+- That `save` was called once :: If the code saves the wrong amount, this test stays green.
+- That no error appeared :: A wrong amount doesn't have to cause an error.
 part: Start with what must never happen
 Don't start with a list of your classes. Start with a list of things that would hurt. For a wallet:
 - A payment is sent twice.
@@ -63,6 +67,10 @@ v fill 6,82 4x12
 > c plain; T plain; b bad "compare: >=" :: Now someone makes a mistake. The limit stops people one step too early.
 > T good "still green" :: The test runs again and stays green. It calls the code, but it never looks at the answer.
 > T bad "red, at last" :: Add one line that checks the answer. Coverage is the same 100%, and now the mistake can't hide.
+quiz: How do you find out whether your tests would notice a mistake?
+- Look at the coverage :: It only knows which lines ran, not what was checked.
+- Run them more often :: The same tests miss the same mistake every time.
+* Break the code on purpose :: If everything stays green, you've found a hole.
 part: A worked example
 A wallet has a daily limit of 50,000. Someone has already sent 49,900 today. How much more may they send? Exactly 100.
 ``` lib/daily_limit.dart
@@ -162,6 +170,10 @@ Whatever you hand in instead of the real thing is called a **test double**, like
 - A **fake** really works, only smaller. A fake server keeps payments in a map in memory. Send one, ask for the list, and it's there.
 Mocks tie your test to the way the code works today. Call two methods instead of one, and the test breaks although the result is the same. A fake doesn't care **how** you talk to it. The test looks at the end result. That's why Android's own testing guide prefers fakes.
 The best thing about a fake server is that it can behave **badly on command**. You can't ask a real server to lose exactly the next answer.
+quiz: You rewrite some code, and the result stays the same. Which test may break anyway?
+- One that runs against a fake server :: It looks at the end result and doesn't care how you got there.
+* One that checks which calls were made :: That's a mock. It ties the test to the way the code works today.
+- One with a fixed answer :: A stub only answers. It doesn't count your calls.
 part: Move the clock, don't wait
 Say your app tries again after 10 seconds and gives up after 30. A test with real waiting needs 30 seconds. A shorter sleep makes it fail on slow days.
 A fake clock turns this around. Timers don't run by themselves. They're kept in a list, and the test says "now it's 10 seconds later". Everything that was due runs at once, in the right order.
@@ -179,6 +191,10 @@ r fill 6,84 3x10
 > a good "retried"; n 88x12 "30 s"; b hot "giving up" :: Another 20 seconds forward. The second timer is due, and the app gives up.
 > b good "gave up"; n plain; r good :: Thirty seconds of behaviour are tested, and you've waited a few milliseconds.
 > r 88x10 bad "30 s, every time" :: With a real sleep, you'd wait all of it on each run. And on a slow machine, even that might not be enough.
+quiz: Your app gives up after 30 seconds. How do you test that?
+- Wait for 30 seconds :: It works, but a hundred such tests take most of an hour.
+- Sleep for a shorter time and hope :: On a slow day, that test turns red for no reason.
+* Move a fake clock forward :: Everything that was due runs at once, in the right order.
 part: A worked example
 Here's the most dangerous moment of a wallet: the payment arrives, but the answer gets lost. The app doesn't know, so it [[mretry|tries again]]. Is the money sent twice? First the fake server:
 ``` Dart: the fake server
@@ -315,6 +331,10 @@ h text 77,75 21x18 old system
 > a plain 2,62 21x10 "4%"; b 27,46 21x26 "22%"; c 52,24 21x48 "41%"; d 77,33 21x39 "33%"; t "Share of the crashes" :: Now look at the crashes instead. The picture turns around.
 > d bad :: Only 4% of the people have the old system, but a third of all crashes happen to them.
 > a dim; e dim; c hot; d hot; b good :: So test on the cheap, full phone and on the old system first. Then take one from the middle. Your own phone comes last.
+quiz: Few of your users have an old phone, but most crashes happen there. Do you test on one?
+- No, there are too few of them :: Few users can still be the biggest risk.
+* Yes :: Risk is how likely something is, multiplied by how much it hurts.
+- Only if it's on the list of popular phones :: That list isn't enough. Look also at where the crashes happen.
 part: Layouts: ask for the room, not for the model
 You can't write one layout per phone. Ask a different question: **how much room do I have right now?** That number changes on the same phone too. People turn it, unfold it, split the screen between two apps, or choose larger text.
 So a layout needs rules instead of positions: "side by side if there's room, otherwise below each other", and "text may take as many lines as it needs". Locking the app to portrait doesn't solve it. For apps that target Android 16 or newer, the system ignores that lock on large screens.
@@ -332,6 +352,10 @@ part: What an emulator can and can't tell you
 An **emulator** (Android) or **simulator** (iOS) is great for everything about **room**: sizes, text, dark colours, languages, system versions. It's quick and free, and you can run one for each version you support.
 It can't tell you how fast your app is, because it uses the processor of your computer. It doesn't get hot like a phone. It has none of the changes that a maker made, and no real camera or real finger.
 For those you need real phones. Buy two or three used ones. For the rest there are **device farms**: rooms full of real phones that you rent over the internet. Your test runs on twenty of them, and you get pictures and logs back.
+quiz: What can't an emulator tell you?
+- Whether the text fits on a small screen :: Everything about room is what it's best at.
+- How the app looks in dark colours :: You can see that there quickly and for free.
+* How fast your app is on a cheap phone :: It uses the processor of your computer.
 part: A worked example
 A wallet has 100,000 users and money for five test phones. These are example numbers, read from its own reports:
 - 51% use a mid-range Android phone, most of them from one maker.
@@ -412,10 +436,18 @@ b icon:rocket 8,54 32x34
 > x plain; y show bad :: The rocket has no words. All the tree can say is "button".
 > y good "button: Send" :: You add a label. Now the screen reader says what the button does.
 > B plain; b good; y good :: The pixels never changed. Both screens now tell the same story.
+quiz: Your button is only a picture of an arrow. What does a screen reader know about it?
+- That it means "send" :: Nothing in the picture says so. You have to add that word.
+* That it's a button :: The label is missing, so you add it, for example with a `tooltip`.
+- What the arrow looks like :: It doesn't look at your pixels. It reads a tree of elements.
 part: Eyes, fingers and big text
 **Contrast** compares the brightness of the text with the brightness behind it. Black on white is 21 to 1, the highest value. The light grey `#999999` on white looks elegant and reaches only about 2.8 to 1. The darker `#666666` reaches about 5.7 to 1 and passes.
 A **touch target** is the area that reacts to a finger. It may be larger than the icon you see. A 24 dp icon can sit in a 48 dp area.
 **Large text** is a system setting, and many people use it. Text gets cut off when its box has a fixed height. Let boxes grow with their text, and let the page scroll.
+quiz: Large text gets cut off in your button. How do you fix it?
+* Let the button grow with its text :: Text gets cut off when its box has a fixed height.
+- Stop the text from growing :: Then the people who need large text can't read it.
+- Use a smaller font in this button :: The people who chose large text need it here too.
 part: Tell people what changed
 You notice a new message at the bottom because your eye catches the movement. Someone with a screen reader is listening to another element and hears nothing.
 So a change that matters has to be **announced**. In Flutter, `Semantics(liveRegion: true)` asks the system to read a text when it changes. Android has live regions too, and iOS apps can post an announcement. Use this for errors and results, and not for each small update.
